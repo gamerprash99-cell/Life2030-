@@ -26,7 +26,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lifeos.app.core.ai.configureAppCheck
 import com.lifeos.app.core.di.LocalServiceLocator
 import com.lifeos.app.core.shortcuts.AppShortcut
 import com.lifeos.app.core.util.AppLockType
@@ -52,10 +51,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        // STEP 1: Configure Firebase App Check with launch intent before any UI,
-        // ViewModels, or Firebase operations execute.
-        configureAppCheck(this, intent)
 
         AppShortcut.fromIntent(intent)?.let { shortcut ->
             pendingShortcut.value = shortcut
