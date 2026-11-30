@@ -1,8 +1,10 @@
 # LifeOS — Technical Requirements Document (TRD)
 
-> Pairs with `PRD.md`. Describes the target technical design of the LifeOS
-> Android app after the full redesign, and how it maps onto the existing
-> codebase (which already implements Tasks, Habits, Expenses, Diary, Reminders).
+> Pairs with `PRD.md`. Updated **2026-11-30** to reflect the Editorial Paper &
+> Warm Ink redesign, full Diary overhaul, key-free Open-Meteo live weather,
+> `USE_EXACT_ALARM` + battery reliability, Top-bar App Lock, removal of AI
+> Assistant chat & automatic expense notification scraping, and retention of
+> Gemini AI Audio Transcription (`gemini-3.5-transcribe`) + Google AI Voice.
 
 ---
 
@@ -12,25 +14,27 @@
 |---|---|---|
 | Language | Kotlin `2.0.21` | JVM target 17 |
 | Build | Gradle `8.9`, AGP `8.6.1`, KSP `2.0.21-1.0.28` | single module `:app` |
-| UI | Jetpack Compose (`compose-bom 2024.11.00`), Material 3 | no XML views |
-| Navigation | `navigation-compose 2.8.4` | single `NavHost` |
-| Persistence | Room `2.6.1` (SQLite) | `exportSchema = true` |
+| UI | Jetpack Compose, Material 3 | Editorial Paper & Warm Ink (`Color.kt`, `Theme.kt`, `DiaryDesign2.kt`) |
+| Navigation | `navigation-compose 2.8.4` | single `NavHost` (`Home · Expenses · + Capture · Habits · Life`) |
+| Persistence | Room `2.6.1` (SQLite, schema v7) | `exportSchema = true`, additive migrations only |
 | DB encryption | SQLCipher `net.zetetic:sqlcipher-android:4.6.1` | Keystore-wrapped passphrase |
 | Preferences | DataStore Preferences `1.1.1` | app settings only |
-| Scheduling | WorkManager `2.10.0` + AlarmManager | reminders |
-| Camera | CameraX `1.4.0` | photo/video capture |
-| Audio | `MediaRecorder` / `MediaPlayer` | audio memories |
-| Image loading | Coil `2.7.0` | local files only |
-| Serialization | `kotlinx-serialization-json 1.7.3` | backup + attachment JSON |
+| Scheduling | `AlarmManager.setAlarmClock` (`USE_EXACT_ALARM`) + WorkManager `2.10.0` | zero-delay exact alarms + boot recovery |
+| Live Weather | Open-Meteo (`api.open-meteo.com`, key-free) | `HttpURLConnection`, 15-min coordinate cache, WMO mapping |
+| Voice AI | Firebase AI Logic (`gemini-3.5-transcribe`) + App Check + `LifeVoiceInputController` | audio transcription + Google AI voice; no client API key |
+| Camera / Media | CameraX + Android Photo Picker (`PickVisualMedia`) + `MediaRecorder` / `MediaPlayer` | app-private storage |
+| Image loading | Coil `2.7.0` | local files & previews |
+| Serialization | `kotlinx-serialization-json 1.7.3` | backup + `DiaryAttachment` JSON |
 | Async | `kotlinx-coroutines 1.9.0` | `Flow`/`StateFlow` |
-| Testing | JUnit `4.13.2`, AndroidX Test, Espresso, Compose UI Test | JVM + instrumentation |
+| Testing | JUnit `4.13.2`, `kotlinx-coroutines-test`, AndroidX Test | JVM + migration tests |
 
 **Android:** `compileSdk 35`, `minSdk 26`, `targetSdk 35`.
 
-**Hard constraints**
-- No `INTERNET` permission, no HTTP client, no Firebase/analytics/telemetry.
-- Dynamic color is **off** (`LifeOSTheme(dynamicColor = false)`) so the brand
-  palette is device-stable.
+**Technical guardrails**
+- `INTERNET` is used exclusively for key-free Open-Meteo live weather (rounded coordinates only) and user-initiated Gemini AI audio transcription via Firebase AI Logic + App Check. No analytics, no telemetry, no user accounts, and no diary text upload.
+- `BIND_NOTIFICATION_LISTENER_SERVICE` and `TransactionCaptureService` are removed from `AndroidManifest.xml`.
+- `USE_EXACT_ALARM` (Android 13+ auto-granted) + `SCHEDULE_EXACT_ALARM` ensure alarms fire on time without late Doze deferral.
+- Dynamic color is **off** (`LifeOSTheme(dynamicColor = false)`) so Editorial Paper & Warm Ink stays consistent across devices.
 - No destructive Room fallback. Schema changes require explicit `Migration`s.
 
 ---
@@ -71,15 +75,16 @@ repository is composed **only** when `Ready`. No UI renders behind the splash
 ## 3. Redesigned Navigation
 
 ### 3.1 Primary (nested `root_tabs` graph)
-`Home`, `Notes`, `Insights`, `Life` are the four tab destinations. The
-**centre `+ CAPTURE`** button is a fifth, visually prominent action that opens
-the Capture hub; it is registered **outside** the tabs graph as a full-screen
-overlay so it can be opened from anywhere.
+`Home`, `Expenses`, `Habits`, `Life` are the four stateful root tab destinations.
+The **centre `+ CAPTURE`** wax-seal button is a fifth, prominent action that opens
+the Capture hub overlay so it can be launched from anywhere.
 
 ### 3.2 Secondary (stacked above tabs)
-`NoteEditor`, `Capture`, `CaptureViewer`, `Diary` (+ search/calendar/insights/
-detail), `Timeline`, `LifeCalendar`, `GlobalSearch`, `Tasks`, `Habits` (+
-detail), `Expenses`, `AiAssistant`, `Profile`, `Settings`, `AppLockSetup`.
+`Capture`, `CaptureViewer`, `AudioTranscribe` (Gemini AI audio transcription),
+`AudioCapture`, `AudioPlayer`, `Diary` (`DiaryHomeScreen2` + search/calendar/
+insights/detail), `GlobalSearch`, `Tasks`, `Habits` (+ detail/editor),
+`Profile`, `Settings`, `AppLockSetup`.
+(`Screen.Notes`, `Screen.NoteEditor`, and `Screen.AiAssistant` are retired.)
 
 Tabs use `popUpTo(startDestination){saveState=true}`, `launchSingleTop`,
 `restoreState`. Overlays push on top; system Back pops one level.
@@ -87,13 +92,13 @@ Tabs use `popUpTo(startDestination){saveState=true}`, `launchSingleTop`,
 ### 3.3 Route table
 Routes live in `ui/navigation/Screen.kt`; registration in `LifeOSNavHost.kt`.
 `BottomBarVisibility.kt` is the single pure rule for "is the bar shown".
-Literal routes must be declared **before** any argument route they could match
+Literal routes are declared **before** any argument route they could match
 (e.g. `diary/search` before `diary/{entryId}`).
 
 ### 3.4 Full-screen owner contract
-A full-window surface (Diary composer, Capture, AI) declares ownership via
-`ComposerWindowOwner()` so the Scaffold hides the bar and hands over the bottom
-inset. See `UI_UX_FLOW_NAVIGATION.md`.
+A full-window surface (Diary composer, Capture, Audio Transcribe, Audio Recorder/Player)
+declares ownership via `ComposerWindowOwner()` or `BottomBarVisibility` so the
+Scaffold hides the bar and hands over the bottom inset. See `UI_UX_FLOW_NAVIGATION.md`.
 
 ---
 

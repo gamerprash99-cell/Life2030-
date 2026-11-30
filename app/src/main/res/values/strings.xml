@@ -13,12 +13,18 @@
     <string name="alarm_snooze_both">Both</string>
     <string name="alarm_multiple_reminders">%1$d due</string>
 
-    <!-- Settings → Alarms & reminders (SCHEDULE_EXACT_ALARM) -->
-    <string name="settings_alarms_reminders_title">Alarms &amp; reminders</string>
-    <string name="settings_alarms_reminders_subtitle">Allow LifeOS to schedule time-sensitive reminders and alarms.</string>
+    <!-- Settings → Alarms & reminders (USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM) -->
+    <string name="settings_alarms_reminders_title">Exact alarms</string>
+    <string name="settings_alarms_reminders_subtitle">Wake the device on the exact scheduled minute without Doze delay.</string>
+    <string name="settings_alarms_reminders_auto_granted">Auto-enabled — exact alarms are granted automatically on this Android version</string>
     <string name="settings_alarms_reminders_allowed">Allowed — LifeOS can schedule exact alarms</string>
     <string name="settings_alarms_reminders_not_allowed">Not allowed — tap to open the Alarms &amp; reminders page</string>
-    <string name="settings_alarms_reminders_not_required">Not required on this Android version</string>
+    <string name="settings_alarms_reminders_not_required">Automatically enabled on this Android version</string>
+
+    <!-- Settings → Battery reliability -->
+    <string name="settings_battery_reliability_title">Background alarm reliability</string>
+    <string name="settings_battery_reliability_unrestricted">Unrestricted — system power saving will not delay your alarms.</string>
+    <string name="settings_battery_reliability_optimized">Battery optimized — tap to set LifeOS to Unrestricted so alarms never ring late.</string>
 
     <!-- Task-reminder exact-alarm permission gate -->
     <string name="exact_alarm_dialog_title">Alarms &amp; reminders</string>

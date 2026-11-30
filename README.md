@@ -18,17 +18,13 @@ on-device database.
 management — what you need to do, what you did, how you felt, where your money
 went, and the moments you captured — into one connected experience.
 
-**Product vision.** A "second brain" that you fully own. Nothing is sent to a
-server: the app has no backend, no account system, no telemetry, and no cloud
-AI. Every feature is designed to work with the device in airplane mode.
+**Product vision.** A private, local-first "second brain" that you own. Your personal records (tasks, habits, diary, manual expenses, and media captures) stay in an encrypted, on-device SQLCipher Room database with JSON export/restore. Two focused, opt-in network capabilities enhance the app without compromising privacy: **live key-free weather** via Open-Meteo (coordinates only, no API key) and **Gemini AI audio transcription** (`gemini-3.5-transcribe` via Firebase AI Logic & App Check) alongside Google AI voice input.
 
 **Core principles**
-- **Offline-first** — all features work without a connection.
-- **Privacy-first** — no data leaves the device; no analytics/telemetry SDKs.
-- **Local data ownership** — the database lives in app-private internal storage,
-  encrypted at rest, and can be exported/restored by the user as JSON.
-- **Android-native architecture** — Kotlin, Jetpack Compose, Room, WorkManager,
-  CameraX; no web runtime or cross-platform layer.
+- **Local-first data ownership** — personal records live in an encrypted on-device SQLCipher Room database and can be exported/restored as JSON.
+- **Editorial Paper & Warm Ink craft** — cohesive archival cotton-paper light mode and warm charcoal folio dark mode across every screen.
+- **Privacy-first** — no account system, no analytics/telemetry SDKs, no AI chat assistant, and no notification-listener automatic expense scraping.
+- **Android-native architecture** — Kotlin, Jetpack Compose, Material 3, Room, WorkManager, AlarmManager (`USE_EXACT_ALARM`), and CameraX.
 
 ---
 
@@ -110,22 +106,23 @@ is no third-party MVI/Redux framework.
 
 | Area | Current implementation |
 |---|---|
-| **Home** | Today dashboard: greeting/date, Daily Momentum progress, quick actions, Today's Priorities, habits streak, Recent Activity, LifeOS Intelligence, Capture entry. `ui/home/HomeScreen.kt`, `HomeViewModel.kt`, `domain/usecase/GetHomeSummaryUseCase.kt` |
-| **Tasks** | Priorities, due date/time, category, description, repeat rules, reminders, overdue handling. `ui/tasks/TasksScreen.kt` |
-| **Habits** | **Permanent root tab** (Home · Expenses · ＋ Capture · Habits · Life). Dashboard with an animated date strip, All/Due/Completed filters and a live Habit Score; rounded per-habit cards with streak, count stepper and 28-day mini heatmap; guided first-habit wizard plus a full add/edit form; Build and Quit habits; Tick, Count and Checklist tracking; every frequency (every day, selected weekdays, days of month, N×/week, N×/month) on top of the preserved legacy schedules; detail view with 2×2 stats, a clickable 12-week heatmap, day backfill, reminder controls, archive/restore, delete and local celebration/share. A check-in can be reversed from an Undo snackbar and Count habits stay correctable after reaching their target. `ui/habits/` |
-| **Diary** | **Daily Memory**: an editorial memory timeline read one day at a time — a day masthead over a horizontally snapping, centre-keeping date strip (haptic per settled day change, bounded to the last 365 days, no future day), a hairline spine carrying each memory's mood, large leading journal type, an inline `+ Memory` action and a `YOUR STORY STARTS HERE` empty state. Full-screen composer (8 moods) with real photo, voice-note and place attachments and an honest weather-unavailable state; a post-save confirmation naming the stored day and minute with *View memory* / *Add another memory*; and a full-page detail view reusing the same language. Fully offline and Room-backed; no network calls. Search, a month calendar and a local intelligence screen (streak, stats, mood mix, 7-day mood chart, recurring words, reflection prompt) are reached from the header's overflow menu and read only rows already on the device. `ui/diary/`, `domain/intelligence/` |
-| **Expenses** | **Permanent root tab** (replaces Notes). Monthly spend, daily average, a user-set monthly budget with progress, remaining, recent transactions, creation/edit/delete, categories, payment method, and **optional on-device capture of payment notifications** into ordinary expenses. `ui/expenses/ExpensesScreen.kt`, `core/transactions/`, `domain/intelligence/` |
-| **Timeline** | Chronological memory timeline (the Life tab): diary entries, completed tasks, habit check-ins, expenses, photos, videos and voice captures grouped under the day they happened, newest first. No dashboard, no demo data. `ui/life/LifeTimelineScreen.kt`, `ui/life/LifeTimelineViewModel.kt`, `domain/usecase/BuildLifeTimelineUseCase.kt`, `domain/usecase/BuildTimelineUseCase.kt`, `domain/usecase/TimelineMapping.kt` |
-| **Capture** | Photo (CameraX), video (CameraX Recorder), audio (MediaRecorder), quick thought; post-capture confirmation and a detail viewer. `ui/capture/` |
-| **Search** | Cross-feature `LIKE` search (not full-text/semantic). `ui/search/SearchScreen.kt` |
-| **App Lock** | PIN-only gate (`NONE`/`PIN`), salted PBKDF2 hash, recovery + lockout. `ui/security/`, `core/security/` |
-| **Settings** | App Lock, reminders toggle, automatic expense capture (with the notification-access grant flow), Intelligence toggle, backup/export/restore. `ui/settings/SettingsScreen.kt` |
+| **Home** | Editorial Paper & Warm Ink command center: greeting/date, **Top-bar App Lock icon** (instant lock or PIN setup), **Gemini AI Audio Transcribe mic button**, **live key-free Open-Meteo weather pill**, Daily Momentum progress, quick actions, Today's Priorities, habits streak, Recent Activity, and Capture entry. `ui/home/HomeScreen.kt`, `HomeViewModel.kt`, `domain/usecase/GetHomeSummaryUseCase.kt` |
+| **Tasks** | Priorities, due date/time, category, description, repeat rules, exact-alarm reminders (`USE_EXACT_ALARM`), overdue handling. `ui/tasks/TasksScreen.kt` |
+| **Habits** | **Permanent root tab** (Home · Expenses · ＋ Capture · Habits · Life). Dashboard with animated date strip, All/Due/Completed filters, Habit Score, 28-day mini heatmap, 30-day completion trend chart on Timeline, guided 10-step wizard + full editor, Build/Quit semantics, Tick/Count/Checklist tracking, clickable 12-week heatmap, and day-scoped Undo. `ui/habits/` |
+| **Diary** | **Redesigned Editorial Paper & Warm Ink Journal**: interactive snapping day strip with terracotta memory ink dots + Today quick-jump, **live key-free Open-Meteo weather pill**, mood filter chips, daily summary ribbon, rich paper entry cards (inline photo thumbnails, voice memo badge, place stamp, one-tap favorite toggle, edit/delete), full-screen composer with ruled/plain paper toggle, live word + character counter, theme/sticker/list sheets (zero stubbed controls), Photo Picker, voice notes, location + live weather, inline voice playback in Detail view, Search, Month Calendar (with working Previous/Next month navigation), and 100% on-device Diary Insights. `ui/diary/`, `domain/intelligence/` |
+| **Expenses** | **Permanent root tab** for manual expense tracking: monthly spend, daily average, user-set monthly budget with progress, remaining/overshoot states, recent transactions, creation/edit/delete, categories, and payment method. Automatic notification-listener expense scraping has been removed. `ui/expenses/ExpensesScreen.kt` |
+| **Timeline** | Chronological memory timeline (the Life tab) with **Top-bar App Lock icon**, 30-day Habit Completion Trends visualization, and diary/task/habit/expense/media rows grouped under the day they happened, newest first. `ui/life/LifeTimelineScreen.kt`, `ui/life/LifeTimelineViewModel.kt`, `domain/usecase/BuildLifeTimelineUseCase.kt` |
+| **Capture & Voice AI** | Photo (CameraX), video (CameraX Recorder), audio (`MediaRecorder`), quick thought, **Gemini AI Audio Transcription** (`gemini-3.5-transcribe` via Firebase AI Logic + App Check), and Google AI voice input (`LifeVoiceInputController`). `ui/capture/`, `ui/audio/` |
+| **Search** | Cross-feature `LIKE` search across local records. `ui/search/SearchScreen.kt` |
+| **App Lock** | PIN-only gate (`NONE`/`PIN`), salted PBKDF2 hash, recovery + lockout, accessible from **Top-bar Lock icons** (Home & Timeline) and the upgraded Settings App Lock card ("Lock LifeOS now"). `ui/security/`, `core/security/` |
+| **Settings** | Upgraded App Lock card (live status pill + one-tap lock), Reminders toggle, **Exact Alarms** (auto-granted `USE_EXACT_ALARM` on Android 13+), **Background Battery Reliability** (unrestricted battery guidance so alarms fire on time), Backup/Export/Restore. Automatic Expense Capture removed. `ui/settings/SettingsScreen.kt` |
 | **Profile** | Local display name + profile photo (local content URI). `ui/profile/ProfileScreen.kt` |
-| **Intelligence** | On-device analyzers, reports, assistant chat, insights. `core/intelligence/` |
+| **Live Weather** | Real-time, **key-free Open-Meteo** weather (`api.open-meteo.com`) with 15-minute coordinate-bucketed caching, WMO code mapping, and honest offline/unavailable states on Home and Diary. `data/repository/WeatherRepository.kt`, `ui/components/LiveWeatherBanner.kt` |
 | **Backup / Restore** | JSON export (app-private file) + restore via Android SAF. `data/repository/BackupRepository.kt` |
-| **Reminders** | Per-task/habit WorkManager jobs + notification permission on demand. `core/reminders/` |
+| **Reminders & Alarms** | `AlarmManager.setAlarmClock` + `USE_EXACT_ALARM` (auto-granted on Android 13+) + `SCHEDULE_EXACT_ALARM` fallback + WorkManager + boot rescheduling (`BootReceiver`) + battery optimization guidance. `core/reminders/` |
+| **App Shortcuts** | Android launcher long-press shortcuts (`shortcuts.xml`) for **Add Habit**, **Open Camera**, and **Check Timeline**. |
 | **Onboarding** | 4-page first launch with optional JSON restore. `ui/onboarding/OnboardingScreen.kt` |
-| **Media** | App-private capture storage, Coil previews, local audio/video playback. `core/util/MediaStorage.kt`, `ui/capture/` |
+| **Media** | App-private capture storage, Photo Picker (`PickVisualMedia`), Coil previews, local audio/video playback. `core/util/MediaStorage.kt`, `ui/capture/` |
 
 ---
 
@@ -149,24 +146,9 @@ shows:
 - **Purple FAB (+)** — opens the existing Material 3 `ModalBottomSheet`
   "Add expense".
 
-### 5.1 Automatic expense capture (optional, off by default)
+### 5.1 Manual-only expense logging (automatic notification capture removed)
 
-A `NotificationListenerService` (`core/transactions/TransactionCaptureService.kt`)
-can turn payment notifications into expenses entirely on device:
-
-- Requires **both** the system notification-access grant (requested from
-  Settings, never at launch) and the in-app toggle in Settings.
-- `domain/intelligence/TransactionParser.kt` reads the amount, merchant, type,
-  payment method and time; only a **high-confidence expense** is recorded.
-  Income, refunds, self-directed transfers, ATM withdrawals and ambiguous
-  amounts are declined.
-- Deduplicated by a deterministic row id derived from the transaction, plus a
-  same-merchant/same-amount rule within a two-minute window. No new column and
-  no migration.
-- Categories come from a whole-word lookup against the categories the app
-  already offers; an unknown merchant becomes `Other`.
-- Notification text is never stored and never logged — only the parsed fields
-  reach the database.
+Automatic payment-notification scraping (`AutoCaptureCard` in Settings and `TransactionCaptureService` / `BIND_NOTIFICATION_LISTENER_SERVICE` in `AndroidManifest.xml`) has been removed so LifeOS never requests notification-listener access. All expenses are entered intentionally by the user via the Expenses screen and persisted locally in Room.
 
 **Adding an expense**
 1. Enter `Amount (INR)` and an optional `Merchant or note`.
@@ -229,13 +211,13 @@ Navigation Compose with a single `NavController` in
   second destination; Capture remains the raised centre action at `capture`,
   not a stateful tab.
 - Secondary screens (Tasks, Habit Detail, Habit Editor, Diary, Calendar,
-  Insights, Search, AI Assistant, Profile, Settings, App Lock Setup,
-  Snap Viewer) are registered **outside** that graph and stack on top; system
-  Back dismisses them one level at a time. The voice recorder and audio player
-  are full-window flows that own the inset while open.
+  Insights, Search, Audio Transcribe, Audio Recorder/Player, Profile, Settings,
+  App Lock Setup, Snap Viewer) are registered **outside** that graph and stack
+  on top; system Back dismisses them one level at a time. The AI Assistant chat
+  route (`Screen.AiAssistant`) has been removed.
 - Profile left the bottom bar but remains a stacked destination reachable from
   the Home avatar and the Life hub; Settings, App Lock and backup live there.
-- There is no user-facing Insights destination.
+  App Lock is also one tap away from the Top-Bar Lock icons on Home and Timeline.
 - Routes are declared in `ui/navigation/Screen.kt`.
 
 ---
@@ -243,27 +225,27 @@ Navigation Compose with a single `NavController` in
 ## 8. UI / UX design system
 
 Centralized in `ui/theme/` and `ui/components/`, specified in
-[`docs/DESIGN.md`](./docs/DESIGN.md).
+[`design.md`](./design.md).
 
-- **Colors** (`ui/theme/Color.kt`): the live "Lumen" warm palette — canvas
-  `#F7F4EF`, surfaces `#FFFDF9`/`#221D17`, clay/sage/amber primaries. The
-  Habits experience adds a scoped iris/lavender accent (`HabitIris #6750A4`,
-  `HabitIrisDeep #4F378B`, `HabitIrisSoft #EADDFF`, `HabitIrisWash #F3EDF7`,
-  `HabitOnIris #21005D`) that never re-themes the rest of the app.
-- **Theme** (`Theme.kt`): light/dark `ColorScheme`s + a `LocalGlassColors`
-  CompositionLocal for the glass surfaces. Dynamic color is off by default.
-- **Typography / Shape / Spacing**: Material 3 type scale, large rounded shapes
-  and `LifeOSSpacing` tokens.
-- **Reusable components**: `GlassCard`, `GlassChip` (now supports a `selected`
-  state driven by `colorScheme.primary`), `LifeOSCard`, `LifeOSGradientButton`,
-  `LifeOSBadge`, `LifeOSSectionHeader`, `LifeOSBottomBar`, `LifeOSTopBar`,
-  `ReminderTimePickerDialog`, `ProfileAvatar`.
-- **Responsive / insets**: `Scaffold` + `WindowInsets`; the app uses
-  `adjustResize` (see manifest) so forms stay above the keyboard.
-- **Bottom navigation**: Home, Expenses, ＋ Capture, Habits, Life with
-  always-visible labels and a selected pill. Expenses uses a wallet icon and
-  replaced Notes when the Notes module was retired. The Capture action is
-  centred and raised; Profile is not a tab.
+- **Colors** (`ui/theme/Color.kt` & `DiaryDesign2.kt`): **Editorial Paper & Warm Ink**
+  — Light archival cotton paper (`#F7F2E8`), cotton cards (`#FFFDF9`), warm
+  espresso ink (`#1C1917`), deep ink forest primary (`#1B3B34`), burnt terracotta
+  wax-seal secondary (`#B84A2E`), antique ochre tertiary (`#B8862D`); Dark warm
+  charcoal folio (`#121110`), graphite cards (`#1C1A18`), warm linen ink
+  (`#F2ECE1`), eucalyptus sage primary (`#74C9AE`), soft terracotta secondary
+  (`#EA8B6D`), and warm gold tertiary (`#E3BA66`).
+- **Theme** (`Theme.kt`): light/dark `ColorScheme`s + `LocalGlassColors`,
+  `LocalAmbientGlowColors`, and `LocalLifeOSSemanticColors`. Dynamic color is
+  off by default so the Editorial Paper & Warm Ink identity stays consistent.
+- **Typography / Shape / Spacing**: Fraunces display/headings + Manrope UI/body
+  + Kalam handwriting for diary prose + monospace numerals, refined stationery
+  radii, and `LifeOSSpacing` tokens with 48dp minimum touch targets.
+- **Reusable components**: `LiquidGlass` (crisp paper surfaces with 1dp warm
+  hairline), `LiveWeatherPill`, `LifeOSCard`, `LifeOSPrimaryButton`,
+  `LifeOSIconButton` (48dp), `LifeOSBottomBar` (floating editorial folio dock
+  with burnt terracotta center Capture seal), `LifeOSTopBar`, `ProfileAvatar`.
+- **Responsive / insets**: `enableEdgeToEdge()`, `Scaffold` + `WindowInsets`,
+  and `adjustResize` so editors stay cleanly above the IME.
 
 ---
 
@@ -288,47 +270,33 @@ See [`docs/08_SECURITY.md`](./docs/08_SECURITY.md).
 Declared in `app/src/main/AndroidManifest.xml`; each is requested at runtime
 only when its feature is used (`core/util/PermissionManager.kt`):
 
-| Permission | Requested when |
+| Permission | Requested / Used when |
 |---|---|
+| `INTERNET` / `ACCESS_NETWORK_STATE` | Only for key-free Open-Meteo live weather and opt-in Gemini AI audio transcription (`gemini-3.5-transcribe` via Firebase AI Logic) |
+| `USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM` | Auto-granted on Android 13+ (`USE_EXACT_ALARM`) so task and habit alarms fire exactly on time |
+| `ACCESS_COARSE_LOCATION` | Requested on demand when attaching a place/weather to a Diary entry or refreshing live weather |
 | `CAMERA` | Opening photo or video capture |
-| `RECORD_AUDIO` | When the user starts a voice recording (never at launch) |
+| `RECORD_AUDIO` | Starting a voice note or AI audio transcription recording (never at launch) |
 | `POST_NOTIFICATIONS` | Enabling reminders (Android 13+) |
 
-`android.permission.INTERNET` is **not declared**. `android.hardware.camera` is
-declared `required="false"`.
+`BIND_NOTIFICATION_LISTENER_SERVICE` (automatic expense capture) has been removed. `android.hardware.camera` is declared `required="false"`.
 
 ---
 
 ## 11. Media / Capture
 
-- Photo: CameraX `ImageCapture`; Video: CameraX `VideoCapture`/`Recorder`;
-  Audio: `MediaRecorder`; Thought: text.
-- Files are written to **app-private storage** (`core/util/MediaStorage.kt`,
-  `filesDir/captures/`) — never to public storage or MediaStore.
-- `CaptureSheet` (full-screen capture menu) is the redesigned **Moment
-  Capture** entry: a `displayLarge` title, a borderless quick-thought field with
-  a Save action, and a 2×2 "Life Capture" tile grid (Photo / Video / Audio /
-  Close) drawn from `ui/theme/Color.kt`'s design tokens
-  (`LifeOSCaptureCard*`, `LifeOSCaptureTile*`). Sub-screens show a
-  confirmation with a real preview before closing; `CaptureDetailScreen`
-  reopens captures from the Timeline.
-- `FileProvider` (`res/xml/file_paths.xml`) is used only to share an exported
-  backup file.
+- Photo: CameraX `ImageCapture` and zero-permission Android Photo Picker (`PickVisualMedia`); Video: CameraX `VideoCapture`/`Recorder`; Audio: `MediaRecorder`.
+- Files are written to **app-private storage** (`core/util/MediaStorage.kt`, `filesDir/captures/`) — never to public storage or MediaStore.
+- `CaptureHubScreen` provides Photo, Video, Audio, **Transcribe Audio (Gemini AI)**, and Quick Thought entries.
+- `FileProvider` (`res/xml/file_paths.xml`) shares exported backups or user-initiated entry shares.
 
 ---
 
-## 12. Offline AI / Intelligence
+## 12. Voice AI Transcription & Local Intelligence
 
-`core/intelligence/` implements a **local, deterministic** intelligence engine
-(`LifeOSIntelligenceEngine`, `MoodAnalyzer`, `NoteTextAnalyzer`,
-`PatternDetector`, `ReportGenerator`, `LocalQuestionEngine`, …). `core/ai/AiRepository.kt`
-is a compatibility facade over it. There is **no cloud model, API key, network
-call, or telemetry**. `core/ai/runtime/LifeVoiceInputController.kt` optionally
-uses Android's on-device `SpeechRecognizer` when available.
-
-LIFE Phase 18 is integrated as a local, allow-listed controller with
-repository-only data access. Production neural inference remains gated on a real
-validated checkpoint — see [`docs/33_LIFE_INTEGRATION_PHASE18.md`](./docs/33_LIFE_INTEGRATION_PHASE18.md).
+- **Kept — Gemini AI Audio Transcription & Google AI Voice**: `Screen.AudioTranscribe` (reachable from the Home Mic button and Capture Hub) transcribes audio using Firebase AI Logic (`gemini-3.5-transcribe`) protected by Firebase App Check (no API key stored in client code). `core/ai/runtime/LifeVoiceInputController.kt` provides Google AI / Android speech-to-text voice input.
+- **Removed — AI Assistant Chat**: `Screen.AiAssistant`, the Home `AiNudge` card, and general AI chat routes have been removed.
+- **Local Diary Insights**: `domain/intelligence/` computes Diary streaks, mood mixes, recurring words, and reflection prompts 100% locally on-device with zero diary upload.
 
 ---
 
@@ -411,41 +379,34 @@ See [`docs/21_FILE_STRUCTURE.md`](./docs/21_FILE_STRUCTURE.md) for per-file note
 
 ## 16. Privacy
 
-- All user data is stored in the encrypted Room database and DataStore in
-  **app-private internal storage**.
-- Captures are app-private files.
-- Exported backups are written to app-private storage and only leave the app
-  when the user explicitly shares them.
-- No `INTERNET` permission, no analytics, no telemetry, no cloud AI, no
-  third-party data upload. Data never leaves the device unless the user exports
-  and shares it.
+- All user data is stored in the encrypted SQLCipher Room database and DataStore in **app-private internal storage**.
+- Captures and diary photos/voice memos are app-private files.
+- Exported backups are written to app-private storage and only leave the app when the user explicitly shares them.
+- Network calls are strictly limited to (1) **key-free Open-Meteo live weather** (sending rounded coordinates only) and (2) **user-initiated Gemini AI audio transcription** via Firebase AI Logic + App Check. No analytics, no telemetry, no automatic expense scraping, and no diary text upload.
 
 ---
 
 ## 17. Current UI/UX behavior (highlights)
 
-- Five-slot bottom bar (Home, Expenses, + Capture, Habits, Life) with saved-state
-  restoration; Profile/Settings/App Lock are stacked destinations reached from
-  the Home avatar and the Life hub. Tasks, Diary, Timeline and Expenses are
-  Home/Life overlay destinations, not tabs.
-- Home dashboard with animated Daily Momentum and live repository-backed data.
-- Diary (**Daily Memory**): a paper/ink-violet editorial timeline scoped to one
-  day — a day masthead over a centre-keeping date strip, a 1dp spine with mood
-  markers, mood-first full-screen composer (8 moods) and a full-page detail view.
-  A save closes the composer and raises a confirmation that names the day and
-  minute actually stored, offering to read the memory back or start another on
-  the same day. No cards, no FAB. All offline, Room-backed.
-- Timeline: a dated daily journal with a hairline spine, paper node badges and
-  time-stamped cards fed by the read-only aggregation over tasks, habits,
-  expenses and diary entries.
-- Expenses: monthly card + recent transactions + FAB → expanded add-expense
-  sheet with a single purple-highlighted selected category.
-- Capture: full-screen studio with post-capture confirmation.
-- App Lock: 4-digit PIN keypad with auto-advance and lockout.
+- **Editorial Paper & Warm Ink** design system across every screen (archival cotton paper light mode + warm charcoal folio dark mode) with 48dp touch targets and crisp 1dp warm hairlines.
+- Five-slot floating folio bottom bar (Home, Expenses, + Capture wax seal, Habits, Life) with saved-state restoration.
+- **Top-bar App Lock** button on Home & Timeline (instant lock when PIN enabled, PIN setup when off) plus upgraded Settings App Lock card.
+- **Redesigned Diary**: snapping day strip with terracotta memory dots, Today quick-jump, live key-free Open-Meteo weather pill, mood filter strip, rich entry cards (photo thumbnails, voice memo badge, place stamp, favorite toggle), ruled/plain paper editor with word + character counter and zero dead-end buttons, inline voice playback in Detail view, fixed Calendar month navigation, and local Diary Insights.
+- **Manual Expenses**: monthly card + budget + recent transactions + FAB → expanded add-expense sheet (automatic notification scraping removed).
+- **Reliable Exact Alarms**: `USE_EXACT_ALARM` (auto-granted Android 13+) + `setAlarmClock` + Background Battery Reliability row in Settings.
+- **Voice AI**: Gemini AI Audio Transcription (`gemini-3.5-transcribe`) and Google AI Voice retained on Home and Capture Hub.
 
 ---
 
 ## 18. Recent Changes
+
+**2026-11-30 — Editorial Paper & Warm Ink Full-App Redesign, Diary Overhaul, Top-Bar App Lock, Auto Exact Alarms & Key-Free Live Weather**
+- **Full-app Editorial Paper & Warm Ink redesign**: unified `Color.kt`, `Theme.kt`, `DiaryDesign2.kt`, `LiquidGlass.kt`, `LifeOSBottomBar.kt`, and `LifeOSKitExtras.kt` around archival cotton paper light mode (`#F7F2E8`, `#1B3B34`, `#B84A2E`, `#B8862D`) and warm charcoal folio dark mode (`#121110`, `#74C9AE`, `#EA8B6D`, `#E3BA66`).
+- **Full Diary UI & features overhaul**: mounted interactive `DiaryDateStrip` + Today jump, key-free `LiveWeatherPill`, mood filter chips, rich `Diary2EntryCard` (photo thumbnails, voice memo duration, place chip, one-tap favorite toggle), ruled/plain paper toggle & word+character counter in `DiaryEditor` (removing dead stubbed buttons), inline voice playback + title + live weather in `DiaryDetailScreen`, fixed `DiaryCalendarScreen` previous-month navigation, and updated `DiaryInsightsScreen`.
+- **Top-bar App Lock + Settings App Lock**: added 48dp Lock/LockOpen action in Home and Timeline headers (instant lock when enabled, PIN setup when off) plus upgraded Settings App Lock card with live status pill and "Lock LifeOS now".
+- **AI & Expenses streamlining**: removed AI Assistant chat (`Screen.AiAssistant`, Home `AiNudge`) and Automatic Expense Capture (`AutoCaptureCard`, `TransactionCaptureService` manifest service & `BIND_NOTIFICATION_LISTENER_SERVICE`). Retained **Gemini AI Audio Transcription** (`gemini-3.5-transcribe`), **Google AI Voice**, and manual Expenses tracking.
+- **Auto Exact Alarms & Battery Reliability**: declared `USE_EXACT_ALARM` (Android 13+ auto-granted) alongside `SCHEDULE_EXACT_ALARM` + `setAlarmClock`, and added Background Battery Reliability guidance in Settings.
+- **Real-time key-free Open-Meteo Weather**: implemented `OpenMeteoWeatherSource` (15-min coordinate-bucketed cache, WMO code mapping, honest offline fallback) and reusable `LiveWeatherPill` on Home & Diary.
 
 **2026-10-31 — Habit undo, wizard chrome and minor bug audit**
 - The first wizard step no longer stacks the primary tab bar, its own Continue

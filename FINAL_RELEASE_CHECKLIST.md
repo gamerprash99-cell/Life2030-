@@ -36,3 +36,14 @@
 - [ ] Real production keystore + signed release validation.
 - [ ] Final APK size <= 80 MB verification.
 - [ ] GitHub push/PR only after the remaining release checks are accepted by the owner.
+
+## 2026-11-30 release readiness update — Editorial Paper & Warm Ink Redesign
+- [x] Editorial Paper & Warm Ink design system applied across shared theme tokens, bottom bar, cards, Home, Diary, Timeline, and Settings.
+- [x] Full Diary overhaul completed (DateStrip + memory dots, Today jump, LiveWeatherPill, mood filter, rich photo/voice/place cards, one-tap favorites, ruled/plain paper toggle, word+char counter, zero dead editor stubs, inline Detail voice playback, Calendar previous-month fix).
+- [x] Top-bar App Lock button added to Home & Life Timeline headers + Settings App Lock status card & instant lock.
+- [x] `USE_EXACT_ALARM` declared alongside `SCHEDULE_EXACT_ALARM` for Android 13+ automatic exact-alarm delivery + Settings Background Battery Reliability row.
+- [x] Key-free real-time Open-Meteo weather integrated into Home and Diary with 15-min coordinate-rounded cache and offline fallback.
+- [x] Removed AI Assistant chat (`Screen.AiAssistant`, Home `AiNudge`) and Automatic Expense Capture (`AutoCaptureCard`, `TransactionCaptureService` manifest registration, `BIND_NOTIFICATION_LISTENER_SERVICE`).
+- [x] Preserved Gemini AI Audio Transcription (`gemini-3.5-transcribe` via Firebase AI Logic + App Check), Google AI voice input (`LifeVoiceInputController`), manual Expenses tab, and Room schema v7 (no destructive migrations).
+- [ ] On-device / emulator instrumentation QA (`connectedDebugAndroidTest`) — requires physical device or emulator.
+- [ ] Real production keystore + signed release validation.

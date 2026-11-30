@@ -1,10 +1,22 @@
 # 04 — Features
 
-Full inventory of every implemented feature, with exact file paths.
+## 2026-11-30 Feature Update (Current State)
+
+- **Editorial Paper & Warm Ink UI**: Applied across every screen and shared component (`Color.kt`, `Theme.kt`, `DiaryDesign2.kt`, `LiquidGlass.kt`, `LifeOSBottomBar.kt`, `LifeOSKitExtras.kt`).
+- **Diary (Full Redesign)**: `DiaryHomeScreen2.kt` + `DiaryDateStrip.kt` (interactive date strip with terracotta memory ink dots, Today quick jump, live key-free `LiveWeatherPill`, horizontal mood filter strip, daily stats ribbon, rich paper cards with Coil photo thumbnails, voice memo & place stamps, one-tap favorite toggle), `DiaryEditor.kt` (ruled/plain paper toggle, live word + character counter, 100% functional 4-button toolbar with zero dead stubs), `DiaryDetailScreen.kt` (title, inline `DetailVoiceMemoCard` via `DiaryAudioPlayer`, live `DiaryWeatherRow`), `DiaryCalendarScreen.kt` (fixed previous-month navigation), and `DiaryInsightsScreen.kt`.
+- **Key-Free Real-Time Weather (Home & Diary)**: `OpenMeteoWeatherSource` in `data/repository/WeatherRepository.kt` fetches live Open-Meteo current weather (no API key, 15-minute coordinate-rounded cache, WMO code table, honest `NETWORK_UNAVAILABLE` offline state) rendered via `LiveWeatherPill` and `DiaryWeatherRow`.
+- **Top-Bar App Lock + Settings**: 48dp Lock/LockOpen button in `HomeScreen` and `LifeTimelineScreen` headers (instant lock when PIN enabled; opens `AppLockSetup` when off) plus Settings App Lock status card with "Lock LifeOS now".
+- **Auto Exact Alarms & Battery Reliability**: `USE_EXACT_ALARM` declared alongside `SCHEDULE_EXACT_ALARM` in `AndroidManifest.xml` so Android 13+ exact alarms fire automatically without delay, plus Settings Background Battery Reliability row (`PermissionManager.isIgnoringBatteryOptimizations` / `openBatteryOptimizationSettings`).
+- **Removed**: AI Assistant chat (`Screen.AiAssistant`, Home `AiNudge`) and Automatic Expense Capture (`AutoCaptureCard` in Settings, `TransactionCaptureService` manifest registration, `BIND_NOTIFICATION_LISTENER_SERVICE`). Notes and Insights remain retired.
+- **Kept**: **Gemini AI Audio Transcription** (`gemini-3.5-transcribe` via Firebase AI Logic + App Check; Home Mic button, `Screen.AudioTranscribe`, Capture Hub), **Google AI Voice** (`LifeVoiceInputController`), real offline Audio Recorder/Player (`AudioRecorderScreen`, `AudioPlayerScreen`), and **Manual Expenses** (`ExpensesScreen` root tab).
 
 ---
 
-## 1. Notes
+Full historical inventory of features below (retain for traceability; see 2026-11-30 update above for current active scope).
+
+---
+
+## 1. Notes (Retired 2026-11-01)
 
 **Purpose**: Rich-text note-taking with organization (pin/favorite/archive/trash) and optional AI actions.
 

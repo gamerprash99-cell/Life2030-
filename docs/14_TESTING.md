@@ -189,3 +189,28 @@ this environment). No instrumentation pass is claimed.
 - Timeline/Settings/Expenses: no extra blank band above the header or below the
   last row; Note editor, AI assistant, Capture and Snap controls sit correctly
   above the system navigation bar.
+
+---
+
+## Editorial Paper & Warm Ink Redesign verification — 2026-11-30 (executed)
+
+```text
+compile_applet (:app:assembleDebug)   → BUILD SUCCESSFUL
+gradle :app:testDebugUnitTest         → BUILD SUCCESSFUL (0 failures)
+```
+
+Coverage added or updated for this pass:
+
+- `OpenMeteoWeatherTest` (7 cases) — verifies Open-Meteo JSON parsing, WMO weather code labels, 15-minute coordinate-rounded cache hits/expiry, honest `NETWORK_UNAVAILABLE` offline fallback, `NO_LOCATION` handling, and `WeatherRepositoryImpl` live weather resolution.
+- `BottomBarVisibilityTest` — updated to verify `Screen.AiAssistant` removal alongside active full-window routes (`AudioTranscribe`, `AudioCapture`, `AudioPlayer`, `HabitEditor`, `Capture`, `GlobalSearch`, `AppLockSetup`, `Snap`).
+
+Not executed: `:app:connectedDebugAndroidTest` (no emulator or physical device in this environment).
+
+### Manual cases added for this pass (run on device)
+
+- Verify Editorial Paper & Warm Ink palette across light (`#F7F2E8`) and dark (`#121110`) themes on Home, Expenses, Capture, Habits, Life Timeline, Diary, and Settings.
+- Tap the top-bar Lock icon on Home and Life Timeline: immediately locks when PIN is enabled, or opens `AppLockSetup` when App Lock is off; verify "Lock LifeOS now" in Settings.
+- Grant coarse/fine location on Home or Diary `LiveWeatherPill` and verify real-time Open-Meteo temperature/condition renders without any API key, and shows an honest offline state in airplane mode.
+- Diary overhaul: test `DiaryDateStrip` terracotta memory dots, Today quick-jump pill, mood filter strip, one-tap favorite toggle, inline photo thumbnails, `DiaryEditor` ruled/plain paper toggle & word+character counter, `DiaryDetailScreen` inline voice memo playback, and `DiaryCalendarScreen` previous-month navigation.
+- Confirm AI Assistant chat and Settings Automatic Expense Capture are removed while Gemini AI Audio Transcription (Home Mic & Capture Hub), Google AI Voice, and Manual Expenses remain fully functional.
+- Confirm Android 13+ reminders schedule automatically with `USE_EXACT_ALARM` and Settings exposes the Background Battery Reliability row.

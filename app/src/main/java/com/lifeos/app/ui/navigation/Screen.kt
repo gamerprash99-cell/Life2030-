@@ -99,9 +99,6 @@ sealed class Screen(val route: String) {
     /** One search across every module. */
     object GlobalSearch : Screen("search")
 
-    /** LifeOS AI — the on-device assistant over permitted data. */
-    object AiAssistant : Screen("ai")
-
     /**
      * Snap — the in-app camera and post flow. Declared before [SnapView] so the
      * literal route is never swallowed by the argument route.

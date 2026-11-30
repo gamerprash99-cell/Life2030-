@@ -1,10 +1,10 @@
 # LifeOS Diary Redesign — Product, UI and Backend Specification
 
-**Status:** Implementation specification; not a claim that the redesign is implemented.  
+**Status (Updated 2026-11-30):** Superseded in visual palette by the implemented **Editorial Paper & Warm Ink** Diary overhaul (`DiaryDesign2.kt`, `DiaryHomeScreen2.kt`, `DiaryDateStrip.kt`, `DiaryEditor.kt`, `DiaryDetailScreen.kt`, `DiaryCalendarScreen.kt`, `DiaryInsightsScreen.kt`), which unifies Diary with the app-wide warm cotton paper (`#F7F2E8`) / charcoal folio (`#121110`) aesthetic, removes dead stubbed editor actions, adds ruled/plain paper toggle, live word+char counter, key-free Open-Meteo `LiveWeatherPill`, inline Detail voice memo playback, and fixes Calendar previous-month navigation while preserving Room schema v7 and `attachmentsJson`. The original MyDiary reference specification below is retained for historical traceability.  
 **Reference:** `docs/DIARY_REFERENCE_VIDEO_FRAME_AUDIT.md`  
 **Repository:** `gamerprash99-cell/Life2030-`  
 **Platform:** Native Android / Kotlin / Jetpack Compose / Material 3.  
-**Principles:** Offline-first, privacy-first, Room-backed, existing architecture preserved.
+**Principles:** Local-first Room + SQLCipher storage, key-free live Open-Meteo weather with honest offline fallback, existing architecture preserved.
 
 ## 1. Goal
 

@@ -101,13 +101,17 @@ fun DiaryCalendarScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            // Disabled rather than hidden at the current month: a control that
-            // appears and disappears moves everything else on the row.
-            IconButton(onClick = onPreviousMonth, enabled = !state.isCurrentMonth) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
+            // Previous month is always reachable; Next month stops at the
+            // current month so future empty months are never offered.
+            IconButton(onClick = onPreviousMonth) {
+                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month", tint = DiaryInkViolet)
             }
             IconButton(onClick = onNextMonth, enabled = !state.isCurrentMonth) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = "Next month",
+                    tint = if (!state.isCurrentMonth) DiaryInkViolet else DiaryInkViolet.copy(alpha = 0.3f)
+                )
             }
         }
 

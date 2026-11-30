@@ -1,25 +1,22 @@
 package com.lifeos.app.domain.model
 
 /**
- * Weather attached to a diary entry, as an explicit state machine.
+ * Real-time weather state machine used across Home and Diary screens.
  *
- * LifeOS is offline-first and privacy-first: it ships **no INTERNET
- * permission**, no HTTP client and no API key, so there is no weather source
- * the app is permitted to use. Rather than invent a temperature or a condition
- * (which would be a lie rendered in the UI), the Diary renders these states
- * honestly. The seam exists so a real source can be dropped in later without
- * touching a single composable — see `WeatherRepository`.
+ * Backed by the key-free Open-Meteo public forecast endpoint when location
+ * permission and network connectivity are available, and always renders honest
+ * [Unavailable] states rather than fabricating a temperature or condition.
  */
 sealed interface DiaryWeather {
 
-    /** A real reading. Only ever constructed from an actual measurement. */
+    /** A real live reading observed from Open-Meteo or another real weather source. */
     data class Available(
         val temperatureCelsius: Double,
         val condition: String,
         val observedAtEpochMillis: Long
     ) : DiaryWeather
 
-    /** Why no reading can be shown right now. [reason] is user-facing copy. */
+    /** Why no reading can be shown right now. [reason] drives honest user-facing copy. */
     data class Unavailable(val reason: UnavailableReason) : DiaryWeather
 
     enum class UnavailableReason {
@@ -35,11 +32,10 @@ sealed interface DiaryWeather {
         /** Location providers are off, or no fix could be obtained. */
         LOCATION_UNAVAILABLE,
 
-        /**
-         * No weather source is configured for this build. This is the state a
-         * stock offline-first build shows, and it is deliberate: LifeOS does not
-         * hold the INTERNET permission that any hosted weather API would need.
-         */
+        /** The device is offline or the weather endpoint could not be reached. */
+        NETWORK_UNAVAILABLE,
+
+        /** Explicit offline-only source (used in tests or offline configurations). */
         NO_SOURCE_OFFLINE_ONLY
     }
 }

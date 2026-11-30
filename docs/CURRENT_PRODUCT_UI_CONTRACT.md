@@ -1,9 +1,7 @@
 # LifeOS — Current Product & UI Contract
 
-**Status:** authoritative, current as of 2026-10-12
-**Supersedes (for the areas it covers):** the design-language token table and the
-information-architecture details in `UI_UX_FLOW_NAVIGATION.md`, and the informal
-phase notes in `REDESIGN_PLAN.md`.
+**Status:** authoritative, current as of 2026-11-30
+**Supersedes (for the areas it covers):** the historical Aurora Noir / pastel token tables and older information-architecture notes in `UI_UX_FLOW_NAVIGATION.md` and `REDESIGN_PLAN.md`.
 
 This document is the single source of truth for *what LifeOS is right now*. Where
 an older document disagrees with this one, this one wins for implementation
@@ -15,19 +13,28 @@ including this one.
 
 ## 1. Product premise
 
-LifeOS is one private, on-device personal memory system. Notes, captures, diary
-entries, tasks, habits, spending and insights are facets of a single body of
-personal data, connected by time, search, tags and clear routes between them.
+LifeOS is one private, local-first personal memory system. Captures, diary
+entries, tasks, habits, and manual spending records are facets of a single body
+of personal data stored locally in an encrypted SQLCipher Room database,
+connected by time, search, tags and clear routes between them.
 
 Two product promises are non-negotiable:
 
-1. **Local-first.** Core features and personal data stay on the device. The app
-   ships with no `INTERNET` permission and no network client, telemetry or cloud
-   AI. Any change that adds one is a product decision, not an implementation
-   detail.
+1. **Local-first storage with narrowly scoped online helpers.** All personal data
+   (diary, tasks, habits, manual expenses, captures) lives exclusively in the
+   on-device SQLCipher database (`lifeos.db`) and app-private storage — there is
+   no cloud database, no user account, no analytics/telemetry, and no automatic
+   data upload. Network access is strictly limited to two explicit user-facing
+   capabilities:
+   - **Key-free live weather** via Open-Meteo (`https://api.open-meteo.com/v1/forecast`,
+     15-minute coordinate-rounded cache, no API key) displayed on Home and Diary.
+   - **Gemini AI audio transcription** (`gemini-3.5-transcribe` via Firebase AI
+     Logic + App Check) alongside **Google AI voice input** (`LifeVoiceInputController`)
+     when explicitly triggered by the user.
 2. **Data honesty.** Every number shown to the user is derived from persisted
-   local data, or the UI shows a truthful empty/unavailable state. No fabricated
-   statistics, no fake trends, no implied coverage that does not exist.
+   local data, or the UI shows a truthful empty/unavailable state (including
+   `NETWORK_UNAVAILABLE` when offline for weather). No fabricated statistics, no
+   fake trends, no dead stub buttons.
 
 ---
 
@@ -62,27 +69,28 @@ product just because they are not in the bottom bar.
 
 | Module | Route(s) | Reached from |
 |---|---|---|
-| Tasks | `tasks` | Home quick action · Home overdue banner · Life hub · AI action · Timeline |
-| Habits | `habits`, `habits/{habitId}`, `habits/edit?habitId=&wizard=` | Bottom-nav root tab · Home quick action · Home habits "See all" · Life hub · AI action · Timeline |
-| Expenses | `expenses` | Home "Spent today" tile · Life hub · AI action · Timeline |
-| Diary | `diary`, `diary/{entryId}`, `diary/search`, `diary/calendar`, `diary/insights` | Home "Diary" quick action · Life hub · AI action · global search |
-| Timeline | `life` | Home "Recent activity" See all · Life hub · after posting a Snap |
-| Global search | `search` | Home header search · Life hub · AI action |
-| LifeOS AI | `ai` | Home (last section) · Insights |
-| Profile / Settings / App Lock setup | `profile`, `settings`, `settings/app_lock` | Home avatar · Life hub (Profile is not a bottom-bar tab) |
+| Tasks | `tasks` | Home quick action · Home overdue banner · Timeline |
+| Habits | `habits`, `habits/{habitId}`, `habits/edit?habitId=&wizard=` | Bottom-nav root tab · Home quick action · Home habits "See all" · Timeline |
+| Expenses (manual) | `expenses` | Bottom-nav root tab · Home "Spent today" tile · Timeline |
+| Diary | `diary`, `diary/{entryId}`, `diary/search`, `diary/calendar`, `diary/insights` | Home "Diary" quick action · global search · Timeline |
+| Timeline | `life` | Bottom-nav root tab · Home "Recent activity" See all · after posting a Snap |
+| Global search | `search` | Home header search · Life Timeline header |
+| Audio & Gemini Transcription | `audio_transcribe`, `audio_recorder`, `audio_player/{captureId}` | Home Mic button · Capture hub (Audio / Transcribe Audio) · Timeline |
+| Profile / Settings / App Lock | `profile`, `settings`, `settings/app_lock` | Home & Life Timeline top-bar Lock icon (instant lock or setup) · Home avatar → Profile → Settings |
 | Snap / capture viewer | `snap`, `snap/view/{captureId}` | Capture hub (Photo/Video) · Home "Quick capture" · recent-activity item · search · Timeline |
 
-> Correction to `UI_UX_FLOW_NAVIGATION.md` §3.2: there is **no `life_calendar`
-> route**. The calendar that exists is the Diary calendar (`diary/calendar`). The
-> Life hub links to Timeline, Search, Diary, Tasks, Habits, Expenses, Profile
-> and Settings.
+> Retired features (2026-11-30): `Screen.AiAssistant` (AI Assistant chat) and
+> Automatic Expense Capture (`AutoCaptureCard`, `TransactionCaptureService`
+> notification listener) have been removed. Gemini AI audio transcription and
+> Google AI voice input remain active.
 
 ### 2.2 Full-window routes (bottom bar hidden)
 
 The primary bottom bar is hidden on: the Diary composer, `AppLockSetup`, `Snap`,
-`Capture`, `GlobalSearch`, and `AiAssistant`. Each of these owns the
-window and its own insets. See `ui/navigation/BottomBarVisibility.kt` — the rule
-is one testable fact (`shouldShowBottomBar`), not a scattered boolean.
+`Capture`, `GlobalSearch`, `HabitEditor`, `AudioCapture`, `AudioPlayer`, and
+`AudioTranscribe`. Each of these owns the window and its own insets. See
+`ui/navigation/BottomBarVisibility.kt` — the rule is one testable fact
+(`shouldShowBottomBar`), not a scattered boolean.
 
 ### 2.3 Navigation rules
 
@@ -97,40 +105,27 @@ is one testable fact (`shouldShowBottomBar`), not a scattered boolean.
 
 ---
 
-## 3. Design language — "Aurora Noir"
+## 3. Design language — "Editorial Paper & Warm Ink" (2026-11-30)
 
-A cinematic, jewel-toned system: porcelain/obsidian canvas, iris primary, orchid
-secondary, aurora-mint for success, champagne gold reserved for *earned* moments,
-and neutral soft depth. This is the current token direction and matches
-`ui/theme/Color.kt`.
+LifeOS uses a unified **Editorial Paper & Warm Ink** visual system across every
+screen and shared component (`ui/theme/Color.kt`, `Theme.kt`, `DiaryDesign2.kt`,
+`LiquidGlass.kt`, `LifeOSBottomBar.kt`, `LifeOSKitExtras.kt`), superseding the
+historical Aurora Noir, Lumen, and pastel-pink experiments.
 
-> Correction to `UI_UX_FLOW_NAVIGATION.md` §1: the palette table there still lists
-> the older neon `LifeOSPrimary #7C4DFF` / `LifeOSSecondary #D946EF`. Those hex
-> values are **historical**.
-
-> Palette reality check (2026-10-30): the checked-out `ui/theme/Color.kt` is
-> the **warm "Lumen"** palette (canvas `#F7F4EF`, clay/sage/amber accents),
-> not the porcelain/iris "Aurora Noir" table below. Per
-> `docs/HABITS_PERMANENT_REDESIGN_SPEC.md`, the permanent Habits experience
-> adds its own scoped iris/lavender accent (`#6750A4`, `#4F378B`, `#EADDFF`,
-> `#F3EDF7`, `#21005D`) without re-theming the rest of the app. The rest of
-> this section is retained as the historical Aurora Noir direction and should
-> be reconciled before any global re-theme.
-
-| Role | Light | Dark | Token |
+| Role | Light (Archival Cotton Paper) | Dark (Warm Charcoal Folio) | Token |
 |---|---|---|---|
-| Canvas | `#F5F3FA` | `#08070D` | `LifeOSBackgroundLight/Dark` |
-| Surface | `#FFFFFF` | `#141220` | `LifeOSSurfaceLight/Dark` |
-| Surface variant (recessed) | `#ECE8F5` | `#201D2E` | `LifeOSSurfaceVariantLight/Dark` |
-| Primary text | `#141118` | `#F2F0FA` | `LifeOSTextPrimary*` |
-| Secondary text | `#5A5470` | `#A9A3C2` | `LifeOSTextSecondary*` |
-| Iris (primary action) | `#5A4BE8` | `#A99CFF` | `LifeOSPrimary` / scheme `primary` |
-| Orchid (gradient partner) | `#8B3DDB` | `#D8A8FF` | `LifeOSSecondary` |
-| Aurora mint (success) | `#0F9E8E` | `#5EEAD4` | `LifeOSTertiary` |
-| Champagne gold (earned only) | `#B8860B` / `#E8B44A` | `#F0C868` | semantic `gold` |
-| Warning | `#B45309` | `#FBBF24` | semantic `warning` |
-| Danger | `#C81E3A` | `#FF8AA0` | scheme `error` |
-| Outline | `#9A94AE` | `#6C6682` | `LifeOSOutline*` |
+| Canvas | `#F7F2E8` | `#121110` | `LifeOSBackgroundLight/Dark` |
+| Surface (card) | `#FFFDF9` | `#1C1A18` | `LifeOSSurfaceLight/Dark` |
+| Surface variant (recessed) | `#EFE9DC` | `#262320` | `LifeOSSurfaceVariantLight/Dark` |
+| Primary ink / text | `#1C1917` | `#F2ECE1` | `LifeOSTextPrimary*` |
+| Secondary ink / text | `#5E564E` | `#B5ABA0` | `LifeOSTextSecondary*` |
+| Primary (Deep Ink Forest / Eucalyptus Sage) | `#1B3B34` | `#74C9AE` | `LifeOSPrimary` / scheme `primary` |
+| Secondary (Burnt Terracotta Wax Seal) | `#B84A2E` | `#EA8B6D` | `LifeOSSecondary` |
+| Tertiary (Antique Ochre / Warm Gold) | `#B8862D` | `#E3BA66` | `LifeOSTertiary` / semantic `gold` |
+| Success | `#2D6A4F` | `#74C9AE` | semantic `success` |
+| Warning | `#B4691E` | `#E3BA66` | semantic `warning` |
+| Danger | `#B3261E` | `#F28B82` | scheme `error` |
+| Hairline outline | `#DCD4C6` | `#3A3530` | `LifeOSOutline*` |
 
 Non-color tokens: `LifeOSSpacing` (4/8/12/16/24/32/48/64 plus named
 `screenPadding 24`, `sectionSpacing 20`, `minTouchTarget 48`,
@@ -164,59 +159,68 @@ glow as the default focus indicator. Test contrast against the *composited*
 background, not the source colour. See `ui/components/LiquidGlass.kt` and
 `LifeOSAmbientBackground`.
 
-### 3.3 The Diary exception
+### 3.3 Unified Paper Aesthetic (Diary & App)
 
-Diary and the diary-derived Timeline deliberately keep a **paper/handwriting**
-aesthetic (warm paper even in dark mode, pen-ink controls, mood palette) and are
-**not** unified into Aurora Noir. This is an intentional product choice, not a
-missed migration. The boundary is *distinct expression, shared rules*: Diary uses
-its own palette but the app's shared behaviour — accessible typography, 48dp
-targets, insets, Back semantics, destructive-action patterns, and data
-semantics. Diary tokens live at the bottom of `Color.kt` and are used only by the
-Diary module (and the shared timeline that renders diary entries).
+With the 2026-11-30 redesign, Diary and the rest of LifeOS share the same
+**Editorial Paper & Warm Ink** language (`DiaryDesign2.kt` aligned to `Color.kt`).
+Diary adds ruled/plain writing paper, terracotta memory ink dots on the date
+strip, mood chips, and tactile journal cards while keeping shared typography,
+48dp targets, insets, Back semantics, and data honesty rules.
 
 ---
 
 ## 4. Screen responsibilities (summary)
 
-- **Home** — today's command centre, ordered: today's progress → tasks → habits →
-  weekly rhythm → spending/capture → recent activity → LifeOS AI (last).
-- **Expenses** — monthly spend, daily average, monthly budget with progress,
-  creation/edit/delete, categories, payment method. Replaces Notes as a root tab.
-- **Capture** — six capture types with an inline quick-thought field; permission
-  requested only for the selected capability; audio opens the real recorder.
+- **Home** — today's command centre: header (with Mic for Gemini AI audio
+  transcription, top-bar Lock/LockOpen button, Search, and Profile avatar),
+  `LiveWeatherPill`, today's progress, tasks, habits, weekly rhythm, spending/
+  capture, and recent activity (no AI Assistant nudge).
+- **Expenses** — manual monthly spend, daily average, monthly budget with
+  progress, creation/edit/delete, categories, and payment method (Automatic
+  notification-based expense capture removed).
+- **Capture** — Photo, Video, Audio, Gemini Audio Transcription, and quick
+  thought; permissions requested only for the selected capability.
 - **Habits** — permanent root tab: week date strip (past only), All/Due/
   Completed filters, live Habit Score, habit cards (streak, tracking, mini
-  heatmap), guided wizard + full add/edit form, detail with stats and a
-  clickable 12-week heatmap, explicit Quit slips, celebration and share.
-- **Life** — chronological memory timeline: diary entries, completed tasks,
-  habit check-ins, expenses, photos, videos and voice captures grouped under the
-  day they happened, newest first. No dashboard, no demo data.
-- **Track modules** — Tasks, Habits detail/editor, Expenses, Diary, Timeline,
-  Search, Profile, Settings, App Lock, Snap. Preserve their existing data paths.
+  heatmap), guided wizard + full add/edit form, detail with stats and clickable
+  12-week heatmap, Quit slips, celebration, and share.
+- **Diary** — `DiaryHomeScreen2` with `DiaryDateStrip` + terracotta memory dots
+  + Today quick jump, `LiveWeatherPill`, mood filter chips, daily stats ribbon,
+  rich cards with inline Coil photo thumbnails, voice memo & place stamps,
+  one-tap favorite toggle; `DiaryEditor` with ruled/plain toggle, live word +
+  character counter, and zero dead stubs; `DiaryDetailScreen` with entry title,
+  inline voice memo player, and live weather; `DiaryCalendarScreen` (previous
+  and next month navigation) and `DiaryInsightsScreen`.
+- **Life** — chronological memory timeline (`LifeTimelineScreen`) with top-bar
+  App Lock button, date jump, and filter search.
+- **Settings** — App Lock status card with instant "Lock LifeOS now", Reminders
+  & automatic exact alarms (`USE_EXACT_ALARM`), Background Battery Reliability
+  row, Theme, and Backup/Restore (no Automatic Expense Capture card).
 - **Insights** is not a user-facing destination.
-
-Diary keeps its paper identity (see §3.3). Snap keeps its full-window camera.
 
 ---
 
 ## 5. Data, permissions and privacy contract
 
-- **No internet permission, no network code, no analytics, no cloud AI** in this
-  build. Re-audit the manifest and dependency tree whenever a dependency is added.
-- **Permissions are requested at the moment of use**, never at launch: camera and
-  microphone for the specific capture, location for a location capture, exact-alarm
-  and notification access only when a timed reminder is actually armed. A denied
-  permission must leave unrelated features fully usable.
-- **Encrypted at rest.** Room runs over SQLCipher; the passphrase is wrapped by an
-  Android Keystore key. A key failure routes to `DataKeyErrorScreen`, which is
-  non-destructive: it preserves the database and offers Retry / Exit. It never
-  deletes or regenerates a key over existing encrypted data.
-- **Persistence is preserved.** Presentation may change; existing records, ids,
-  folders, timestamps, attachments and relationships must stay intact. Do not
-  rebuild the Room database or change entities for a visual change.
-- **App Lock** uses the platform BiometricPrompt and a hashed PIN; no biometric
-  material is stored, no hardcoded bypass exists.
+- **Local-first storage; narrowly scoped network helpers.** Personal Room data
+  is never uploaded to any cloud database or analytics server. `INTERNET` is
+  used solely for (1) key-free Open-Meteo live weather (`OpenMeteoWeatherSource`,
+  coordinate-rounded 15-min cache) and (2) user-triggered Gemini AI audio
+  transcription via Firebase AI Logic + App Check.
+- **No notification listener.** `BIND_NOTIFICATION_LISTENER_SERVICE` and
+  `TransactionCaptureService` have been removed from `AndroidManifest.xml`.
+- **Automatic exact alarms.** `USE_EXACT_ALARM` (Android 13+ auto-granted) is
+  declared alongside `SCHEDULE_EXACT_ALARM` so reminders and `setAlarmClock`
+  alarms trigger on time without manual permission friction, complemented by
+  Settings' Background Battery Reliability row.
+- **Permissions are requested at the moment of use**, never at launch: camera,
+  microphone, location, and `POST_NOTIFICATIONS`. A denied permission leaves
+  unrelated features usable.
+- **Encrypted at rest.** Room (schema v7) runs over SQLCipher with an Android
+  Keystore-wrapped passphrase (`DataKeyErrorScreen` is non-destructive).
+- **App Lock** uses salted PBKDF2 PIN hashing + recovery question + escalating
+  lockout, accessible immediately from the top-bar Lock button on Home and Life
+  Timeline as well as Settings.
 
 ---
 

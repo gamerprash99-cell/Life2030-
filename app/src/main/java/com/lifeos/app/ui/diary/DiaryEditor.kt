@@ -35,9 +35,13 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.ViewHeadline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -68,9 +72,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.data.db.entities.DiaryEntity
 import com.lifeos.app.domain.model.DiaryAttachments
+import com.lifeos.app.domain.model.DiaryTextStats
 import com.lifeos.app.ui.navigation.ComposerWindowOwner
 import com.lifeos.app.ui.theme.DiaryActionViolet
 import com.lifeos.app.ui.theme.DiaryHairline
@@ -91,7 +97,7 @@ private const val MAX_MEMORY_CHARACTERS = 1000
 
 /** Which contextual tool palette is currently open, if any. */
 enum class DiaryEditorPalette {
-    NONE, THEME, STICKER, DRAWING, LIST, MEDIA, AUDIO
+    NONE, THEME, STICKER, LIST
 }
 
 /**
@@ -183,7 +189,7 @@ fun DiaryEditor(
     // Which contextual tool palette is open, if any. Only one at a time so
     // palettes never stack and the draft stays visible behind the closed one.
     var openPalette by remember { mutableStateOf(DiaryEditorPalette.NONE) }
-    var showOverflow by remember { mutableStateOf(false) }
+    var isRuledPaper by remember { mutableStateOf(true) }
 
     // Build the current draft's attachment list (including new rich types) so
     // the theme can be resolved and rich content can be rendered inline.
@@ -260,13 +266,16 @@ fun DiaryEditor(
                 Modifier.fillMaxWidth().padding(horizontal = LifeOSSpacing.screenPadding, vertical = LifeOSSpacing.diaryHeaderVertical),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(LifeOSSpacing.minTouchTarget)) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = DiaryInkViolet)
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(LifeOSSpacing.minTouchTarget)
+                        .testTag("diary_editor_back_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = DiaryInkViolet)
                 }
                 Text(
                     if (isEditing) "Edit Memory" else "New Memory",
-                    // titleLarge, not headlineMedium: the writing surface is the
-                    // subject of this screen, the title is not.
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = DiaryHandwriting),
                     fontWeight = FontWeight.Bold,
                     color = DiaryInkViolet,
@@ -338,10 +347,10 @@ fun DiaryEditor(
                         // would be a behaviour change for every existing user,
                         // and most memories are a paragraph, not a headline.
                         DiaryTitleField(title = title, onTitleChange = onTitleChange)
-                        // The writing surface: a rounded, tinted page inside the
-                        // card, so the place you write on is bounded and clearly
-                        // separate from the memory's metadata underneath.
-                        WritingSurface(Modifier.heightIn(min = writingMinHeight)) {
+                        WritingSurface(
+                            ruled = isRuledPaper,
+                            modifier = Modifier.heightIn(min = writingMinHeight)
+                        ) {
                             // The field sizes to its own text, so a short entry
                             // stays short and a long one grows to its full height
                             // and then scrolls on the card's viewport.
@@ -388,7 +397,7 @@ fun DiaryEditor(
                         // before the metadata, so the card reads in the order it is
                         // actually used: writing, then how much of it there is, then
                         // what is attached to it.
-                        CharacterCounter(length = content.length)
+                        CharacterCounter(content = content)
                         // Mood, once the words are down. Its handler existed and
                         // had no caller, so this is the wiring rather than new
                         // state — and it is what makes the calendar's day dots,
@@ -429,41 +438,46 @@ fun DiaryEditor(
                 // a long entry, and can never cover the text, the caret or the
                 // character counter.
                 editorActions()
-                // Tool buttons pinned at the foot of the card, above the keyboard
-                // inset so they stay reachable while writing.
+                // Editorial stationery toolbar: every control is 100% functional.
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = LifeOSSpacing.screenPadding, vertical = 8.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PaletteToolButton(
-                        icon = null,
-                        label = "🎨 Theme",
+                        icon = Icons.Filled.ViewHeadline,
+                        label = if (isRuledPaper) "Ruled" else "Plain",
+                        selected = isRuledPaper,
+                        onClick = { isRuledPaper = !isRuledPaper },
+                        modifier = Modifier.weight(1f).testTag("diary_tool_paper_toggle")
+                    )
+                    PaletteToolButton(
+                        icon = Icons.Filled.Palette,
+                        label = "Theme",
                         selected = openPalette == DiaryEditorPalette.THEME,
-                        onClick = { openPalette = if (openPalette == DiaryEditorPalette.THEME) DiaryEditorPalette.NONE else DiaryEditorPalette.THEME }
+                        onClick = {
+                            openPalette = if (openPalette == DiaryEditorPalette.THEME) DiaryEditorPalette.NONE else DiaryEditorPalette.THEME
+                        },
+                        modifier = Modifier.weight(1f).testTag("diary_tool_theme")
                     )
                     PaletteToolButton(
-                        icon = null,
-                        label = "😊 Stickers",
+                        icon = Icons.Filled.AutoAwesome,
+                        label = "Stickers",
                         selected = openPalette == DiaryEditorPalette.STICKER,
-                        onClick = { openPalette = if (openPalette == DiaryEditorPalette.STICKER) DiaryEditorPalette.NONE else DiaryEditorPalette.STICKER }
+                        onClick = {
+                            openPalette = if (openPalette == DiaryEditorPalette.STICKER) DiaryEditorPalette.NONE else DiaryEditorPalette.STICKER
+                        },
+                        modifier = Modifier.weight(1f).testTag("diary_tool_stickers")
                     )
                     PaletteToolButton(
-                        icon = null,
-                        label = "🖊️ Drawing",
-                        selected = openPalette == DiaryEditorPalette.DRAWING,
-                        onClick = { openPalette = if (openPalette == DiaryEditorPalette.DRAWING) DiaryEditorPalette.NONE else DiaryEditorPalette.DRAWING }
-                    )
-                    PaletteToolButton(
-                        icon = null,
-                        label = "📝 List",
+                        icon = Icons.AutoMirrored.Filled.FormatListBulleted,
+                        label = "List",
                         selected = openPalette == DiaryEditorPalette.LIST,
-                        onClick = { openPalette = if (openPalette == DiaryEditorPalette.LIST) DiaryEditorPalette.NONE else DiaryEditorPalette.LIST }
-                    )
-                    PaletteToolButton(
-                        icon = null,
-                        label = "🎵 Media",
-                        selected = openPalette == DiaryEditorPalette.MEDIA,
-                        onClick = { openPalette = if (openPalette == DiaryEditorPalette.MEDIA) DiaryEditorPalette.NONE else DiaryEditorPalette.MEDIA }
+                        onClick = {
+                            openPalette = if (openPalette == DiaryEditorPalette.LIST) DiaryEditorPalette.NONE else DiaryEditorPalette.LIST
+                        },
+                        modifier = Modifier.weight(1f).testTag("diary_tool_list")
                     )
                 }
             }
@@ -488,10 +502,6 @@ fun DiaryEditor(
             },
             onDismiss = { openPalette = DiaryEditorPalette.NONE }
         )
-        DiaryEditorPalette.DRAWING -> {
-            // Drawing canvas integration — stubbed until the canvas is wired.
-            openPalette = DiaryEditorPalette.NONE
-        }
         DiaryEditorPalette.LIST -> DiaryListPickerSheet(
             onTemplateSelected = { template ->
                 onContentChange((editorViewModel.state.value.content + "\n" + template.marker + " ").take(MAX_MEMORY_CHARACTERS))
@@ -499,14 +509,6 @@ fun DiaryEditor(
             },
             onDismiss = { openPalette = DiaryEditorPalette.NONE }
         )
-        DiaryEditorPalette.MEDIA -> {
-            // Media sheet integration — stubbed until the sheet is wired.
-            openPalette = DiaryEditorPalette.NONE
-        }
-        DiaryEditorPalette.AUDIO -> {
-            // Audio panel integration — stubbed until the panel is wired.
-            openPalette = DiaryEditorPalette.NONE
-        }
         DiaryEditorPalette.NONE -> Unit
     }
 
@@ -546,10 +548,22 @@ fun DiaryEditor(
  * enforced, and both are unchanged. This composable only reports.
  */
 @Composable
-private fun CharacterCounter(length: Int, limit: Int = MAX_MEMORY_CHARACTERS) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+private fun CharacterCounter(content: String, limit: Int = MAX_MEMORY_CHARACTERS) {
+    val words = remember(content) { DiaryTextStats.wordCount(content) }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            text = characterCounterLabel(length, limit),
+            text = "$words ${if (words == 1) "word" else "words"}",
+            style = MaterialTheme.typography.labelMedium,
+            color = DiaryInkSoft,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            text = characterCounterLabel(content.length, limit),
             style = MaterialTheme.typography.labelLarge,
             color = DiaryInkViolet,
             maxLines = 1,
@@ -558,32 +572,29 @@ private fun CharacterCounter(length: Int, limit: Int = MAX_MEMORY_CHARACTERS) {
     }
 }
 
-/**
- * The writing surface itself: a rounded, faintly tinted page inside the white
- * memory card.
- *
- * The card is near-white on a near-white background, so before this the text sat
- * directly on the card with nothing around it and the writing area had no
- * boundary at all. A hairline edge plus a pale lavender wash — both existing
- * Diary tokens, and the same rounded-surface language the voice/location rows
- * already use — separates it from the card's own label row above and from the
- * memory's metadata below. Its edge is flush with those rows' own panels and its
- * inner padding is the shared `compactPadding`, so everything in the card lines
- * up on one left edge.
- */
 @Composable
-private fun WritingSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun WritingSurface(
+    ruled: Boolean = true,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(DiaryPaperCard)
-            .ruledPaper(
-                lineSpacing = DIARY_EDITOR_RULE_SPACING,
-                lineColor = DiaryRuledLine.copy(alpha = 0.55f),
-                marginColor = DiaryMarginLine.copy(alpha = 0.42f),
-                marginStart = 30.dp
+            .then(
+                if (ruled) {
+                    Modifier.ruledPaper(
+                        lineSpacing = DIARY_EDITOR_RULE_SPACING,
+                        lineColor = DiaryRuledLine.copy(alpha = 0.55f),
+                        marginColor = DiaryMarginLine.copy(alpha = 0.42f),
+                        marginStart = 30.dp
+                    )
+                } else {
+                    Modifier
+                }
             )
             .border(1.dp, DiaryHairline, shape)
             .padding(LifeOSSpacing.compactPadding)
@@ -683,15 +694,17 @@ private fun SaveChangesAction(isEditing: Boolean, enabled: Boolean, onClick: () 
         Modifier
             .defaultMinSize(minHeight = LifeOSSpacing.minTouchTarget)
             .clip(CircleShape)
-            .background(if (enabled) DiaryLavender.copy(alpha = 0.72f) else DiarySaveDisabled)
+            .background(if (enabled) DiaryInkViolet else DiarySaveDisabled)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .testTag("diary_editor_save_button"),
         contentAlignment = Alignment.Center
     ) {
         Text(
             if (isEditing) "Save changes" else "Save memory",
             style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) DiaryInkViolet else DiaryInkViolet.copy(alpha = 0.42f),
+            fontWeight = FontWeight.SemiBold,
+            color = if (enabled) Color.White else DiaryInkViolet.copy(alpha = 0.42f),
             maxLines = 1,
             softWrap = false
         )
@@ -703,14 +716,18 @@ private fun PaletteToolButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector?,
     label: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(14.dp)
     Box(
-        Modifier
-            .size(56.dp)
-            .clip(CircleShape)
-            .background(if (selected) DiaryActionViolet else DiaryLavender.copy(alpha = 0.5f))
-            .clickable(onClick = onClick),
+        modifier
+            .defaultMinSize(minHeight = LifeOSSpacing.minTouchTarget)
+            .clip(shape)
+            .background(if (selected) DiaryInkViolet else DiaryLavender.copy(alpha = 0.65f))
+            .border(1.dp, if (selected) DiaryInkViolet else DiaryHairline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -718,17 +735,18 @@ private fun PaletteToolButton(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             if (icon != null) {
-                androidx.compose.material3.Icon(
+                Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = androidx.compose.ui.Modifier.size(20.dp)
+                    tint = if (selected) Color.White else DiaryInkViolet,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Text(
                 label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = if (selected) DiaryActionViolet else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) Color.White else DiaryInkViolet,
                 maxLines = 1
             )
         }

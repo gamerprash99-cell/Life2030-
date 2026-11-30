@@ -22,8 +22,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
 import com.lifeos.app.ui.components.LifeOSBottomBar
-import com.lifeos.app.ui.ai.AiAction
-import com.lifeos.app.ui.ai.AiAssistantScreen
 import com.lifeos.app.ui.capture.AudioPlayerScreen
 import com.lifeos.app.ui.capture.AudioRecorderScreen
 import com.lifeos.app.ui.capture.CaptureHubScreen
@@ -107,10 +105,19 @@ fun ComposerWindowOwner() {
 @Composable
 fun LifeOSNavHost(
     pendingShortcut: AppShortcut? = null,
-    onConsumeShortcut: () -> Unit = {}
+    onConsumeShortcut: () -> Unit = {},
+    isAppLockActive: Boolean = false,
+    onLockNow: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
+    val handleAppLockAction: () -> Unit = {
+        if (isAppLockActive) {
+            onLockNow()
+        } else {
+            navController.navigate(Screen.AppLockSetup.route) { launchSingleTop = true }
+        }
+    }
 
     LaunchedEffect(pendingShortcut) {
         val shortcut = pendingShortcut ?: return@LaunchedEffect
@@ -194,8 +201,9 @@ fun LifeOSNavHost(
                                 navController.navigate(routeForTimelineItem(item)) { launchSingleTop = true }
                             },
                             onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } },
-                            onOpenAi = { navController.navigate(Screen.AiAssistant.route) { launchSingleTop = true } },
-                            onOpenTranscribe = { navController.navigate(Screen.AudioTranscribe.route) { launchSingleTop = true } }
+                            onOpenTranscribe = { navController.navigate(Screen.AudioTranscribe.route) { launchSingleTop = true } },
+                            isAppLockActive = isAppLockActive,
+                            onLockClick = handleAppLockAction
                         )
                     }
 
@@ -213,7 +221,9 @@ fun LifeOSNavHost(
                                 navController.navigate(routeForTimelineItem(item)) { launchSingleTop = true }
                             },
                             onOpenProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
-                            onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } }
+                            onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } },
+                            isAppLockActive = isAppLockActive,
+                            onLockClick = handleAppLockAction
                         )
                     }
                     // Habits is a permanent root tab. Detail and editor stack
@@ -314,22 +324,6 @@ fun LifeOSNavHost(
                         onBack = { navController.popBackStack() },
                         onOpenDiary = { entryId -> navController.navigate(Screen.DiaryDetail.createRoute(entryId)) { launchSingleTop = true } },
                         onOpenCapture = { captureId -> navController.navigate(Screen.SnapView.createRoute(captureId)) { launchSingleTop = true } }
-                    )
-                }
-                composable(Screen.AiAssistant.route) {
-                    AiAssistantScreen(
-                        onBack = { navController.popBackStack() },
-                        onAction = { action ->
-                            val route = when (action) {
-                                AiAction.LIFE -> Screen.Life.route
-                                AiAction.DIARY -> Screen.Diary.route
-                                AiAction.TASKS -> Screen.Tasks.route
-                                AiAction.HABITS -> Screen.Habits.route
-                                AiAction.EXPENSES -> Screen.Expenses.route
-                                AiAction.SEARCH -> Screen.GlobalSearch.route
-                            }
-                            navController.navigate(route) { launchSingleTop = true }
-                        }
                     )
                 }
 
@@ -443,6 +437,7 @@ fun LifeOSNavHost(
                 composable(Screen.Settings.route) {
                     SettingsScreen(
                         onOpenAppLockSetup = { navController.navigate(Screen.AppLockSetup.route) { launchSingleTop = true } },
+                        onLockNow = onLockNow,
                         onBack = { navController.popBackStack() }
                     )
                 }

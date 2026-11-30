@@ -34,18 +34,22 @@ Defined in `ui/navigation/Screen.kt` as a sealed class, wired into a single
 
 | Route | Screen | Details |
 |---|---|---|
-| `home` | `HomeScreen` | Start destination |
-| `tasks` | `TasksScreen` | |
+| `home` | `HomeScreen` | Start destination: live Open-Meteo weather pill, Mic (Gemini AI audio transcription), top-bar App Lock, tasks/habits/spend/activity |
+| `tasks` | `TasksScreen` | Tasks list with priority, repeat rules, and reliable exact alarms |
 | `habits` | `HabitsScreen` | Permanent root tab: date strip, filters, score, cards, archive/restore |
-| `habits/edit?habitId={habitId}&wizard={wizard}` | `HabitEditorScreen` | Guided 10-step first-habit wizard, or the full normal form for add/edit |
+| `habits/edit?habitId={habitId}&wizard={wizard}` | `HabitEditorScreen` | Guided 10-step first-habit wizard, or full normal form for add/edit |
 | `habits/{habitId}` | `HabitDetailScreen` | Stats, clickable 12-week heatmap, day actions, reminder, share, archive/delete |
-| `expenses` | `ExpensesScreen` | Permanent root tab (replaces Notes): monthly spend, budget, transactions |
-| `diary` | `DiaryScreen` | |
-| `life` | `LifeTimelineScreen` | Chronological memory timeline (replaces the retired `timeline` route) |
-| `insights` | `InsightsScreen` | |
-| `search` | `SearchScreen` | |
-| `ai_assistant` | `AiAssistantScreen` | |
-| `settings` | `SettingsScreen` | |
+| `expenses` | `ExpensesScreen` | Permanent root tab (manual expenses): monthly spend, budget, transactions |
+| `diary` | `DiaryHomeScreen2` | Editorial Paper & Warm Ink diary home: date strip + memory dots, live weather, mood filter, rich cards, favorites |
+| `diary/{entryId}` | `DiaryDetailScreen` | Entry title, rich body, photos, inline voice memo playback, live weather |
+| `diary/search`, `diary/calendar`, `diary/insights` | `DiarySearchScreen`, `DiaryCalendarScreen`, `DiaryInsightsScreen` | Search, month calendar (prev/next month navigation), local insights |
+| `life` | `LifeTimelineScreen` | Permanent root tab: chronological memory timeline + top-bar App Lock button |
+| `audio_transcribe` | `AudioTranscribeScreen` | Gemini AI audio transcription (`gemini-3.5-transcribe`) + Google AI voice (`LifeVoiceInputController`) |
+| `audio_recorder`, `audio_player/{captureId}` | `AudioRecorderScreen`, `AudioPlayerScreen` | Real `MediaRecorder` / `MediaPlayer` voice capture & playback |
+| `search` | `GlobalSearchScreen` | Global search across Tasks, Expenses, Diary, Captures |
+| `profile`, `settings`, `settings/app_lock` | `ProfileScreen`, `SettingsScreen`, `AppLockSetupScreen` | Profile, App Lock status + instant lock, exact alarms & battery reliability, backup/restore |
+
+*(Retired routes: `notes`, `note/{noteId}`, `insights`, `ai_assistant`, and Settings' `AutoCaptureCard` have been removed.)*
 
 Bottom navigation bar (`ui/components/LifeOSBottomBar.kt`) renders the
 permanent information architecture **Home · Expenses · (+ Capture) · Habits ·
@@ -96,42 +100,30 @@ reminder → category/Timeline → review → create) and the full normal form u
 for later edits, with per-step validation, an unsaved-changes guard and an
 explicit error state at save time. There is still no shared form framework.
 
-## UI system / Design system
+## UI system / Design system (Editorial Paper & Warm Ink — 2026-11-30)
 
 `ui/theme/`:
-- `Color.kt` — the full LifeOS palette (glassmorphism surfaces, brand
-  indigo/violet primary, category accent colors for expenses)
+- `Color.kt` — Editorial Paper & Warm Ink palette (light: archival cotton paper `#F7F2E8`, ivory cards `#FFFDF9`, espresso ink `#1C1917`, deep ink forest `#1B3B34`, burnt terracotta `#B84A2E`, antique ochre `#B8862D`; dark: warm charcoal folio `#121110`, graphite cards `#1C1A18`, warm linen `#F2ECE1`, eucalyptus sage `#74C9AE`)
+- `DiaryDesign2.kt` — Editorial Paper & Warm Ink tokens tailored for Diary surfaces, ruled paper lines, memory dots, and mood chips
 - `Type.kt` — Material 3 `Typography` scale
-- `Shape.kt` — large rounded corners (8dp–32dp scale)
-- `Theme.kt` — `LifeOSTheme()` composable wiring light/dark `ColorScheme`s,
-  plus a custom `LocalGlassColors` CompositionLocal for the glassmorphism effect
+- `Shape.kt` — rounded corner tokens
+- `Theme.kt` — `LifeOSTheme()` composable wiring light/dark `ColorScheme`s + `LocalGlassColors`
 
 `ui/components/`:
-- `GlassCard.kt` — the signature translucent card component, used across
-  Home, Timeline, Habits, Diary, etc.
-- `LifeOSBottomBar.kt` — the 5-item bottom navigation bar
-- `ReminderTimePickerDialog.kt` — shared Material 3 `TimePicker` dialog used
-  by both the Add Task and Add Habit flows
+- `LiquidGlass.kt` / `GlassCard.kt` — paper-and-ink card surfaces, hairline borders, and subtle paper-grain `LifeOSAmbientBackground`
+- `LifeOSBottomBar.kt` — 5-slot bottom navigation bar (`Home · Expenses · + Capture · Habits · Life`) with terracotta active-tab indicator
+- `LiveWeatherBanner.kt` — shared `LiveWeatherPill` + dynamic weather icons powered by key-free Open-Meteo data
+- `ReminderTimePickerDialog.kt` — shared Material 3 `TimePicker` dialog for Tasks and Habits
 
 ## Error handling / Loading states
 
-There is no centralized error-handling framework. Each ViewModel handles its
-own errors locally and exposes them as a `StateFlow<String?>` that the
-screen displays (commonly in an `AlertDialog` or inline `Text`). Examples:
-`NoteEditorViewModel.aiResult`, `DiaryViewModel.aiError`,
-`SettingsViewModel.exportStatus`.
-
-Loading states are similarly per-screen `StateFlow<Boolean>` (e.g. `aiBusy`
-in `DiaryViewModel`), rendered as a
-`CircularProgressIndicator` while true.
+Each ViewModel handles its own errors locally and exposes them via `StateFlow`s rendered honestly in UI states (e.g., `DiaryWeather.Unavailable(UnavailableReason.NETWORK_UNAVAILABLE)` when offline, `DiaryEditorState.errorMessage`, `SettingsViewModel.exportStatus`).
 
 ## API communication
 
-No screen talks to an external service. `core/ai/AiRepository` is a
-compatibility facade over the local, deterministic Intelligence Engine;
-`ui/ai/AiAssistantScreen.kt`, Notes and Diary use it in-process. Every other
-screen reads and writes through the repository/domain boundaries. The app has
-no internet permission.
+All personal data stays strictly on-device in Room + SQLCipher. Network calls are limited to two explicit user-facing features:
+1. **Key-free Open-Meteo Live Weather** (`OpenMeteoWeatherSource` in `data/repository/WeatherRepository.kt`): fetches current temperature and WMO weather code with a 15-minute coordinate-rounded cache; degrades honestly when offline.
+2. **Gemini AI Audio Transcription** (`gemini-3.5-transcribe` via Firebase AI Logic + App Check) alongside **Google AI Voice** (`LifeVoiceInputController`) when explicitly invoked from Home Mic or Capture Hub.
 
 ## Reusable components
 

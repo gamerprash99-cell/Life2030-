@@ -1,81 +1,76 @@
 # LifeOS — Design System & UI/UX Specification
 
 **Status:** Production design specification
-**Version:** v5 — "Lumen"
-**Supersedes:** v4 "Prism Glass" (removed)
+**Version:** v6 — "Editorial Paper & Warm Ink"
+**Supersedes:** v5 "Lumen" and v4 "Prism Glass"
 **Platform:** Android (native, Jetpack Compose, minSdk 26)
 **Owner:** LifeOS
 
 > This document is the single source of truth for how LifeOS looks, moves and
-> behaves. The previous design language has been removed entirely; the app was
-> rebuilt from zero on the system described here. Where a value appears in this
-> document it is the value implemented in code (`ui/theme/*`, `ui/components/*`).
+> behaves. Where a value appears in this document it reflects the live tokens in
+> `ui/theme/Color.kt`, `ui/theme/Theme.kt`, `ui/theme/DiaryDesign2.kt`, and
+> `ui/components/*`.
 
 ---
 
 ## 1. Product in one line
 
-LifeOS is a private, offline-first Android app for capturing, organising and
-understanding your own life — notes, tasks, habits, spending, diary, memories
-and an on-device assistant — with **no account, no cloud and no telemetry**.
+LifeOS is a private, local-first Android app for capturing, organising and
+understanding your own life — tasks, habits, manual expenses, editorial diary,
+timeline memories, live key-free Open-Meteo weather, and Gemini AI audio
+transcription + Google AI voice — with **no account, no ads, and no telemetry**.
 
 ---
 
-## 2. The design language — "Lumen"
+## 2. The design language — "Editorial Paper & Warm Ink"
 
-**Concept: a linen desk under a lamp.**
+**Concept: archival cotton stationery and warm fountain-pen ink.**
 
-A warm, paper-near canvas carries soft **matte** objects. Depth comes from a
-long, low shadow and a single warm hairline, not from a painted lens — nothing in
-the app is frosted and nothing glows cool. One muted **clay** is the loud colour,
-with **sage** and **amber/bronze** as its quiet partners, so **content leads and
-colour means something**.
-
-The Diary was v4's one deliberate exception to a cool glass system. Under Lumen
-the rest of the app has moved *toward* the Diary rather than the reverse, so the
-whole product now shares one warm material.
+Every screen across LifeOS shares one tactile stationery craft: warm cotton paper
+(`#F7F2E8`) in light mode and warm charcoal folio (`#121110`) in dark mode, with
+crisp 1dp directional hairlines, calm warm shadows, deep ink forest (`#1B3B34` /
+`#74C9AE`) as the primary ink, burnt terracotta wax-seal (`#B84A2E` / `#EA8B6D`)
+as the secondary editorial accent, and antique ochre (`#B8862D` / `#E3BA66`) as
+the tertiary highlight.
 
 ### Principles
 
-1. **Content leads.** Chrome never outranks the user's own data. The score of a
-   screen is its information, not its decoration.
-2. **One loud thing.** The identity gradient is scarce. A screen that paints
-   everything loudly paints nothing meaningfully.
-3. **Matte is physical.** A surface is an object you could pick up: opaque, with
-   a top light, a pooled shadow and one warm edge. It does not glint, and it does
-   not brighten on press — movement is the feedback.
-4. **Calm, honest data.** No fake graphs, no invented metrics, no decorative
-   numbers. Every figure traces back to a stored row.
-5. **Touch is physical.** Anything the finger touches springs; anything that
-   merely appears eases. Nothing bounces or spins for its own sake.
-6. **Offline and legible.** The type is bundled, the palette is stable, and every
-   text style survives 200% font scaling.
+1. **Content leads.** Chrome never outranks the user's own writing, tasks, or data.
+2. **Stationery clarity.** Cards are opaque warm cotton/graphite sheets with a
+   crisp 1dp hairline and soft pooled shadow — no muddy blur or synthetic glare.
+3. **Calm, honest data.** Live Open-Meteo weather shows real conditions or an
+   honest offline/location-needed state; every chart and counter traces directly
+   to persisted local Room rows.
+4. **Touch is physical.** Minimum 48dp interactive touch targets everywhere,
+   including Top-bar App Lock buttons, Diary actions, and bottom navigation.
+5. **No dead-end UI.** Every visible button and toolbar control is wired end-to-end.
 
 ---
 
 ## 3. Colour tokens
 
-Defined in `ui/theme/Color.kt` and mapped into the Material 3 scheme in
-`ui/theme/Theme.kt`. Light and dark are first-class and equally finished.
+Defined in `ui/theme/Color.kt`, `ui/theme/DiaryDesign2.kt`, and `ui/theme/Theme.kt`.
 
-### Brand — warm clay, sage and amber
+### Brand — Deep Ink Forest, Burnt Terracotta Wax Seal & Antique Ochre
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `LifeOSPrimary` (clay) | `#A8512F` | `#E08B62` | Primary action & selection |
-| `LifeOSPrimaryDeep` | `#8A3F23` | — | Pressed states, gradient depth |
-| `LifeOSSecondary` (sage) | `#6E7F63` | `#93A588` | Gradient partner, informational |
-| `LifeOSTertiary` (amber) | `#C08A3E` | `#E0B070` | Warm third accent, energy |
-| `LifeOSAccentLavender` | `#F6E7DF` | — | Soft clay wash for containers |
-| `PrismIndigo` (clay) | `#A8512F` | `#A8512F` | Identity gradient stop 1 |
-| `PrismSky` (amber) | `#AD651F` | `#AD651F` | Identity gradient stop 2 |
-| `PrismCoral` (bronze) | `#8F6E18` | `#8F6E18` | Identity gradient stop 3 |
+| `LifeOSPrimary` (Deep Ink Forest / Eucalyptus Sage) | `#1B3B34` | `#74C9AE` | Primary action, selected tabs, editorial ink |
+| `LifeOSPrimaryDeep` | `#122924` | `#52A68C` | Pressed states, gradient depth |
+| `LifeOSSecondary` (Burnt Terracotta Wax Seal) | `#B84A2E` | `#EA8B6D` | Center Capture wax seal, Diary FAB, memory ink dots |
+| `LifeOSTertiary` (Antique Ochre / Warm Gold) | `#B8862D` | `#E3BA66` | Streaks, highlights, warm accent |
+| `LifeOSBackground` (Archival Cotton / Charcoal Folio) | `#F7F2E8` | `#121110` | App canvas |
+| `LifeOSSurface` (Cotton Card / Warm Graphite) | `#FFFDF9` | `#1C1A18` | Cards and sheets |
+| `LifeOSSurfaceVariant` (Warm Linen / Deep Slate) | `#EFE8DC` | `#262320` | Wells, chips, icon pill frames |
+| `LifeOSTextPrimary` (Warm Espresso / Warm Linen) | `#1C1917` | `#F2ECE1` | Headings and primary copy |
+| `LifeOSTextSecondary` | `#635B52` | `#B8AEA1` | Supporting copy and metadata |
+| `LifeOSBorder` | `#24574E44` | `#26F2ECE1` | 1dp warm hairline border |
 
-**The identity gradient** (`prismBrush()`, `PrismSpectrum`) is
-`PrismIndigo → PrismSky → PrismCoral`. Reserved for: the Home hero, the centre
-Capture action, the AI orb and the AI message bubbles. Never for a card, a list
-row, a section header — **and never for the selected bottom-nav tab**, which is
-solid clay (see §11).
+**Diary tokens** (`DiaryDesign2.kt` & `Color.kt`): scoped to the same Editorial
+Paper & Warm Ink palette (`Diary2Canvas #F7F2E8`, `Diary2PaperCard #FFFDF9`,
+`Diary2InkViolet #1B3B34`, `Diary2ActionViolet #B84A2E`, `Diary2Lavender #EFE8DC`,
+`Diary2Hairline #DDD4C6`, `DiaryRuledLine`, `DiaryMarginLine`), with optional
+ruled/plain paper toggle in `DiaryEditor`.
 
 **The gradient is deliberately deep.** Every stop keeps white text and icons at
 or above WCAG AA — clay 5.4:1, amber 4.5:1, bronze 4.8:1. Any brightening of
@@ -487,4 +482,5 @@ is the paper pole of the design (§3).
 | v2 | Neon/Gen-Z gradient | Original violet→magenta gradient language |
 | v3 | Aurora Noir | Cinematic jewel tones, calmer palette |
 | v4 | Prism Glass | Rebuilt from zero: obsidian canvas, painted glass material, single iridescent spectrum, reworked IA (Insights removed, "You" added), new type/shape/motion scales |
-| **v5** | **Lumen** | **Rebuilt from zero again: warm paper canvas, MATTE surfaces (blur, sheen and dual-tone rim removed), clay/sage/amber palette replacing the cool spectrum, Fraunces + Manrope replacing Poppins at a heavier type scale, softer radii, deeper shadows, heavier springs, one deep identity gradient unified behind `prismBrush()`, serif section voice, solid-clay active tab** |
+| **v5** | **Lumen** | Warm paper canvas, matte surfaces, clay/sage/amber palette, Fraunces + Manrope typography |
+| **v6** | **Editorial Paper & Warm Ink** | **Full-app & Diary redesign unifying archival cotton paper (`#F7F2E8`) / warm charcoal folio (`#121110`), deep ink forest (`#1B3B34`/`#74C9AE`), burnt terracotta wax seal (`#B84A2E`/`#EA8B6D`), antique ochre (`#B8862D`/`#E3BA66`), floating folio dock, Top-bar App Lock buttons, live key-free Open-Meteo weather pill, redesigned Diary Home/Editor/Detail/Calendar/Insights, zero stubbed toolbar controls, auto exact alarms (`USE_EXACT_ALARM`) + battery reliability, AI chat & auto expense scraping removed, Gemini AI audio transcription + Google AI voice retained** |

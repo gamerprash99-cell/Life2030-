@@ -1,5 +1,7 @@
 # 05 — Database
 
+> **2026-11-30 update:** Room schema **v7** (`AppDatabase.DATABASE_VERSION = 7`) and all 11 tables, migrations (`MIGRATION_1_2` … `MIGRATION_6_7`), SQLCipher encryption, and Backup v2 format remain **100% unchanged** across the Editorial Paper & Warm Ink full-app & Diary redesign, Top-bar App Lock, key-free Open-Meteo weather (memory-cached only), auto exact alarms, and removal of AI Assistant chat / Automatic Expense Capture. Manual `expenses` and `diary_entries` (including `attachmentsJson`) are fully preserved.
+>
 > Rewritten 2026-10-30 to match the checked-out code after the permanent Habits
 > release. Earlier revisions of this document described schema v1, no
 > migrations and an unencrypted database; all three statements were obsolete.

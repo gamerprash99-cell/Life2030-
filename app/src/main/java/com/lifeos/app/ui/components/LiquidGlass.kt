@@ -51,9 +51,10 @@ import com.lifeos.app.ui.theme.PrismSky
 import com.lifeos.app.ui.theme.PrismSpectrum
 
 /**
- * Atelier Botanical Tactile Card Surface — crisp elevated gallery paper
- * with a refined directional border, gentle ambient shadow, and subtle
- * top-light wash. Keeps all legacy `liquidGlass` call-site signatures intact.
+ * Editorial Paper & Warm Ink Tactile Surface — crisp elevated cotton-paper card
+ * with a refined directional hairline border, soft warm ambient lift, and a
+ * whisper of accent ink wash. Keeps all legacy `liquidGlass` call-site
+ * signatures intact across every LifeOS screen.
  */
 @Composable
 fun Modifier.liquidGlass(
@@ -61,17 +62,17 @@ fun Modifier.liquidGlass(
     tint: Color? = null,
     interactive: Boolean = false,
     pressed: Boolean = false,
-    elevation: Dp = 4.dp
+    elevation: Dp = 3.dp
 ): Modifier {
     val glass = LocalGlassColors.current
     val shadowBase = LocalLifeOSSemanticColors.current.shadow
     val lift = if (pressed) 1f else 0f
     return this
         .shadow(
-            elevation = if (pressed) elevation * 1.4f else elevation,
+            elevation = if (pressed) (elevation * 0.65f).coerceAtLeast(1.dp) else elevation,
             shape = shape,
-            ambientColor = shadowBase.copy(alpha = 0.08f + 0.04f * lift),
-            spotColor = shadowBase.copy(alpha = 0.14f + 0.06f * lift)
+            ambientColor = shadowBase.copy(alpha = 0.07f + 0.02f * lift),
+            spotColor = shadowBase.copy(alpha = 0.13f + 0.04f * lift)
         )
         .clip(shape)
         .drawBehind {
@@ -81,11 +82,11 @@ fun Modifier.liquidGlass(
                 addOutline(shape.createOutline(size, layoutDirection, this@drawBehind))
             }
 
-            // 1. Tactile opaque paper fill with subtle top lighting
+            // 1. Archival paper card fill with gentle top edge daylight
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        lerp(glass.surface, Color.White, 0.025f + 0.02f * lift),
+                        lerp(glass.surface, Color.White, 0.03f + 0.015f * lift),
                         glass.surface
                     ),
                     startY = 0f,
@@ -95,13 +96,13 @@ fun Modifier.liquidGlass(
                 size = Size(w, h)
             )
 
-            // 2. Whisper-subtle accent tint wash when tinted
+            // 2. Delicate editorial ink tint wash when accented
             if (tint != null) {
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            tint.copy(alpha = 0.055f + 0.04f * lift),
-                            tint.copy(alpha = 0.015f + 0.02f * lift)
+                            tint.copy(alpha = 0.05f + 0.035f * lift),
+                            tint.copy(alpha = 0.012f + 0.015f * lift)
                         ),
                         start = Offset.Zero,
                         end = Offset(w, h)
@@ -111,14 +112,14 @@ fun Modifier.liquidGlass(
                 )
             }
 
-            // 3. Soft directional rim hairline (luminous top edge, subtle base)
+            // 3. Crisp stationery 1dp directional hairline
             drawPath(
                 path = rimPath,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        glass.topEdge.copy(alpha = (glass.topEdge.alpha * 0.7f).coerceAtMost(1f)),
+                        glass.topEdge.copy(alpha = (glass.topEdge.alpha * 0.72f).coerceAtMost(1f)),
                         glass.border,
-                        glass.border.copy(alpha = (glass.border.alpha * 1.15f).coerceAtMost(1f))
+                        glass.border.copy(alpha = (glass.border.alpha * 1.25f).coerceAtMost(1f))
                     ),
                     startY = 0f,
                     endY = h

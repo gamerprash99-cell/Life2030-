@@ -4,28 +4,19 @@
 > architecture, the navigation graph, every key user flow, the screen
 > inventory, the design language, and the accessibility rules.
 
+> **Current State — 2026-11-30 (Editorial Paper & Warm Ink Redesign):**
+> - **Visual System:** Full-app and Diary redesign in **Editorial Paper & Warm Ink** (archival cotton `#F7F2E8` / charcoal folio `#121110`, deep ink forest `#1B3B34` / eucalyptus sage `#74C9AE`, burnt terracotta wax seal `#B84A2E` / `#EA8B6D`, antique ochre `#B8862D` / `#E3BA66`). Floating folio bottom bar with terracotta center Capture seal.
+> - **Top-Bar App Lock:** Home and Life Timeline headers include a dedicated 48dp Lock/LockOpen button (locks immediately when PIN is active, or opens App Lock setup when off). Settings also provides an upgraded App Lock card with live status pill and "Lock LifeOS now".
+> - **AI & Voice:** AI Assistant chat (`ai_assistant`) and Home `AiNudge` have been removed. **Gemini AI Audio Transcription** (`audio_transcribe` via Home Mic button & Capture Hub) and **Google AI Voice** (`LifeVoiceInputController`) are retained.
+> - **Manual Expenses & Alarms:** Automatic payment-notification expense capture has been removed; manual Expenses remains the second bottom-nav tab. Exact alarms use `USE_EXACT_ALARM` + `setAlarmClock` with Background Battery Reliability guidance in Settings.
+> - **Live Weather & Redesigned Diary:** Key-free real-time Open-Meteo weather (`LiveWeatherPill`) appears in Home and Diary. Diary features interactive `DiaryDateStrip`, Today jump, mood filters, rich paper entry cards (inline photos, voice badge, place stamp, favorite toggle), ruled/plain paper toggle & word+char counter in Editor (zero stubbed buttons), inline voice playback in Detail view, and fixed Calendar navigation.
+>
 > **Corrections — 2026-11-01.** Permanent redesign: Notes was retired from the
 > product; Expenses replaced it as the second bottom-nav slot (**Home · Expenses
 > · (+ Capture) · Habits · Life**). The Life tab is now the chronological
 > Timeline; the retired `timeline` day-view route and `notes`/`note/{noteId}`
-> routes no longer exist. Treat [`docs/CURRENT_PRODUCT_UI_CONTRACT.md`](CURRENT_PRODUCT_UI_CONTRACT.md)
-> as the authoritative current contract; this document records an earlier phase.
->
-> **Corrections — 2026-10-12.** Some details below are historical and no longer
-> match the code. Read them with these corrections, and treat
-> [`docs/CURRENT_PRODUCT_UI_CONTRACT.md`](CURRENT_PRODUCT_UI_CONTRACT.md) as the
-> authoritative contract:
-> - **Palette (§1):** the current tokens are Aurora Noir —
->   `LifeOSPrimary #5A4BE8` and `LifeOSSecondary #8B3DDB` (light). The older
->   `#7C4DFF` / `#D946EF` values recorded here are superseded.
-> - **Calendar (§3.2, §4.5):** there is no `life_calendar` route; the calendar
->   that exists is the Diary calendar (`diary/calendar`).
-> - **Notes editor (§4.2):** the editor has a title, a body and tags with an
->   explicit Save; there is no rich-text toolbar, no attachments and no in-editor
->   AI sheet in the current build.
-> - **AI (§4.10, §5.3):** LifeOS AI is an on-device, rule-based assistant over
->   permitted local data. There is no on-device speech-to-text diary flow and no
->   external/cloud processing.
+> routes no longer exist. Treat [`docs/CURRENT_PRODUCT_UI_CONTRACT.md`](docs/CURRENT_PRODUCT_UI_CONTRACT.md)
+> as the authoritative current contract; earlier sections below record historical phases.
 
 ---
 

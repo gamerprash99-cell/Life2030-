@@ -264,34 +264,37 @@ fun DiaryEditorScreen2(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Diary2PaletteToolButton(
-                        label = "🎨 Theme",
+                        label = "Theme",
                         selected = openPalette == DiaryEditorPalette.THEME,
-                        onClick = { openPalette = DiaryEditorPalette.NONE }
+                        onClick = {
+                            openPalette = if (openPalette == DiaryEditorPalette.THEME) {
+                                DiaryEditorPalette.NONE
+                            } else {
+                                DiaryEditorPalette.THEME
+                            }
+                        }
                     )
                     Diary2PaletteToolButton(
-                        label = "😊 Stickers",
+                        label = "Stickers",
                         selected = openPalette == DiaryEditorPalette.STICKER,
-                        onClick = { openPalette = DiaryEditorPalette.NONE }
+                        onClick = {
+                            openPalette = if (openPalette == DiaryEditorPalette.STICKER) {
+                                DiaryEditorPalette.NONE
+                            } else {
+                                DiaryEditorPalette.STICKER
+                            }
+                        }
                     )
                     Diary2PaletteToolButton(
-                        label = "🖊️ Drawing",
-                        selected = openPalette == DiaryEditorPalette.DRAWING,
-                        onClick = { openPalette = DiaryEditorPalette.NONE }
-                    )
-                    Diary2PaletteToolButton(
-                        label = "📝 List",
+                        label = "List",
                         selected = openPalette == DiaryEditorPalette.LIST,
-                        onClick = { openPalette = DiaryEditorPalette.NONE }
-                    )
-                    Diary2PaletteToolButton(
-                        label = "🎵 Media",
-                        selected = openPalette == DiaryEditorPalette.MEDIA,
-                        onClick = { openPalette = DiaryEditorPalette.NONE }
-                    )
-                    Diary2PaletteToolButton(
-                        label = "🎵 Audio",
-                        selected = openPalette == DiaryEditorPalette.AUDIO,
-                        onClick = { openPalette = DiaryEditorPalette.NONE }
+                        onClick = {
+                            openPalette = if (openPalette == DiaryEditorPalette.LIST) {
+                                DiaryEditorPalette.NONE
+                            } else {
+                                DiaryEditorPalette.LIST
+                            }
+                        }
                     )
                 }
             }

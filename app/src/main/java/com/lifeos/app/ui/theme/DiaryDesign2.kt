@@ -6,33 +6,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * LifeOS Diary — Harmonized Editorial Journal Tokens
+ * LifeOS Diary — Editorial Paper & Warm Ink Journal Tokens
  *
- * Sunlit archival alabaster paper, crisp ivory leaves, deep botanical pine ink,
- * and warm burnished terracotta actions — unified with the Atelier Botanical palette.
+ * Archival cotton paper (#F7F2E8), crisp ivory leaves (#FFFDF9), warm espresso
+ * fountain ink (#1C1917), deep ink forest (#1B3B34), and burnt terracotta wax
+ * seal actions (#B84A2E).
  */
 
 /* ============================================================================
-   Colors — Warm Archival Paper + Botanical Pine & Terracotta
+   Colors — Archival Cotton Paper + Espresso Ink & Terracotta Wax Seal
    ============================================================================ */
 
-val Diary2Canvas = Color(0xFFF6F3EC)          // warm sunlit alabaster base
-val Diary2PaperCard = Color(0xFFFFFCF7)       // crisp archival ivory card
-val Diary2SurfaceLavender = Color(0xFFECE7DC) // warm stone inset surface
-val Diary2Hairline = Color(0xFFDCD5C6)        // subtle linen hairline border
-val Diary2InkViolet = Color(0xFF143B32)       // deep botanical pine ink
-val Diary2InkSoft = Color(0xFF56635D)         // muted slate-sage secondary ink
-val Diary2Lavender = Color(0xFFE7E2D6)        // soft warm linen chip fill
-val Diary2ActionViolet = Color(0xFFC85A32)    // burnished terracotta primary action
-val Diary2SaveDisabled = Color(0xFFE6E0D3)    // muted disabled pill
-val Diary2RuledLine = Color(0xFFE8E1D3)       // faint paper rule
-val Diary2MarginLine = Color(0xFFD88B70)      // subtle terracotta margin rule
+val Diary2Canvas = Color(0xFFF7F2E8)          // archival cotton paper canvas
+val Diary2PaperCard = Color(0xFFFFFDF9)       // crisp cotton leaf card
+val Diary2SurfaceLavender = Color(0xFFEFE8DA) // warm parchment inset surface
+val Diary2Hairline = Color(0xFFDDD3C2)        // tactile stationery hairline border
+val Diary2InkViolet = Color(0xFF1C1917)       // warm espresso fountain ink
+val Diary2InkSoft = Color(0xFF635B52)         // warm sepia-umber secondary ink
+val Diary2Lavender = Color(0xFFEFE8DA)        // warm parchment chip & pill fill
+val Diary2ActionViolet = Color(0xFFB84A2E)    // burnt terracotta wax seal action
+val Diary2SaveDisabled = Color(0xFFE8E1D3)    // muted parchment disabled pill
+val Diary2RuledLine = Color(0xFFE4DAC8)       // faint horizontal paper rule
+val Diary2MarginLine = Color(0xFFCE7C64)      // subtle terracotta margin rule
 
-val Diary2MoodHappyPastel = Color(0xFFFEF3D6)
-val Diary2MoodCalmPastel = Color(0xFFDDF3E7)
-val Diary2MoodSadPastel = Color(0xFFDFEAF7)
-val Diary2MoodStressedPastel = Color(0xFFFCE4DB)
-val Diary2MoodExcitedPastel = Color(0xFFF7E2EA)
+val Diary2MoodHappyPastel = Color(0xFFFCF0D4)
+val Diary2MoodCalmPastel = Color(0xFFDDF1E6)
+val Diary2MoodSadPastel = Color(0xFFDFE8F4)
+val Diary2MoodStressedPastel = Color(0xFFFAE2DA)
+val Diary2MoodExcitedPastel = Color(0xFFF6E0E7)
 
 /* ============================================================================
    Typography

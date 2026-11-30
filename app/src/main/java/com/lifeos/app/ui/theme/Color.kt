@@ -3,12 +3,15 @@ package com.lifeos.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ===========================================================================
-// LifeOS "ATELIER BOTANICAL" — Cohesive Editorial Design Language
+// LifeOS "EDITORIAL PAPER & WARM INK" — Unified Stationery Design Language
 //
-// Warm sunlit alabaster (#F6F3EC) meets deep botanical pine (#143B32),
-// burnished terracotta (#C85A32), and antique ochre gold (#C5932C).
-// In dark mode, obsidian forest charcoal (#0E1412) pairs with luminous
-// eucalyptus mint (#6DD5B0) and warm coral terracotta (#F08A65).
+// Light: Archival Cotton Paper (#F7F2E8) meets Crisp Cotton Leaves (#FFFDF9),
+// Warm Espresso Ink (#1C1917), Deep Ink Forest (#1B3B34), Burnt Terracotta
+// Wax Seal (#B84A2E), and Antique Ochre (#B8862D).
+//
+// Dark: Warm Charcoal Folio (#121110) meets Warm Graphite Paper (#1C1A18),
+// Warm Linen Ink (#F2ECE1), Luminous Eucalyptus Sage (#74C9AE), Soft
+// Terracotta (#EA8B6D), and Warm Gold (#E3BA66).
 //
 // All public token names are preserved for 100% compatibility across every
 // screen, component, and unit test while upgrading the entire app palette.
@@ -17,164 +20,162 @@ import androidx.compose.ui.graphics.Color
 
 // ---- Canvas & surfaces -----------------------------------------------------
 
-/** Warm sunlit alabaster paper — the calm canvas behind everything. */
-val LifeOSBackgroundLight = Color(0xFFF6F3EC)
-/** Deep obsidian forest charcoal — serene dark canvas. */
-val LifeOSBackgroundDark = Color(0xFF0E1412)
+/** Archival cotton paper — the calm tactile canvas behind every screen. */
+val LifeOSBackgroundLight = Color(0xFFF7F2E8)
+/** Warm charcoal folio — serene editorial dark canvas. */
+val LifeOSBackgroundDark = Color(0xFF121110)
 
-/** Crisp gallery ivory cards raised off the warm alabaster canvas. */
-val LifeOSSurfaceLight = Color(0xFFFFFFFF)
-val LifeOSSurfaceDark = Color(0xFF161F1C)
+/** Crisp cotton-paper leaf cards raised subtly off the canvas. */
+val LifeOSSurfaceLight = Color(0xFFFFFDF9)
+val LifeOSSurfaceDark = Color(0xFF1C1A18)
 
-/** Tactile warm stone sheets for wells, insets, and secondary containers. */
-val LifeOSSurfaceVariantLight = Color(0xFFECE7DC)
-val LifeOSSurfaceVariantDark = Color(0xFF202B27)
+/** Warm linen inset wells for secondary containers, tracks, and chips. */
+val LifeOSSurfaceVariantLight = Color(0xFFEFE9DC)
+val LifeOSSurfaceVariantDark = Color(0xFF272420)
 
-/** Elevated cream/moss surface for popovers, dialogs, and modal sheets. */
-val LifeOSSurfaceRaisedLight = Color(0xFFFFFDF9)
-val LifeOSSurfaceRaisedDark = Color(0xFF27342F)
+/** Elevated ivory/graphite surface for popovers, dialogs, and modal sheets. */
+val LifeOSSurfaceRaisedLight = Color(0xFFFFFEFB)
+val LifeOSSurfaceRaisedDark = Color(0xFF302C27)
 
 // ---- Content (text & icons) ------------------------------------------------
 
-/** Deep obsidian-pine ink. ~15.8:1 on [LifeOSSurfaceLight]. */
-val LifeOSTextPrimaryLight = Color(0xFF141E1B)
-/** Warm alabaster ink. ~14.2:1 on [LifeOSSurfaceDark]. */
-val LifeOSTextPrimaryDark = Color(0xFFF0EDE6)
+/** Warm espresso fountain ink. ~16.8:1 on [LifeOSSurfaceLight]. */
+val LifeOSTextPrimaryLight = Color(0xFF1C1917)
+/** Warm archival linen ink. ~15.4:1 on [LifeOSSurfaceDark]. */
+val LifeOSTextPrimaryDark = Color(0xFFF2ECE1)
 
-/** Supporting copy — refined slate-sage. ~7.6:1 light / ~8.8:1 dark. */
-val LifeOSTextSecondaryLight = Color(0xFF475550)
-val LifeOSTextSecondaryDark = Color(0xFFB5C2BC)
+/** Supporting copy — warm umber-slate. ~7.4:1 light / ~9.2:1 dark. */
+val LifeOSTextSecondaryLight = Color(0xFF575049)
+val LifeOSTextSecondaryDark = Color(0xFFC2B9AC)
 
 /** Quietest structural ink — captions, dividers, and metadata hints. */
-val LifeOSTextMutedLight = Color(0xFF6B7772)
-val LifeOSTextMutedDark = Color(0xFF83938C)
+val LifeOSTextMutedLight = Color(0xFF787067)
+val LifeOSTextMutedDark = Color(0xFF8E8579)
 
 // ---- Borders & outlines ----------------------------------------------------
 
-/** Subtle botanical hairline tinted from the ink. */
-val LifeOSBorderLight = Color(0x1C143B32)
-val LifeOSBorderDark = Color(0x26E0EBE6)
-val LifeOSOutlineLight = Color(0xFF8A9590)
-val LifeOSOutlineDark = Color(0xFF5D6D67)
+/** Crisp stationery hairline tinted from warm espresso ink. */
+val LifeOSBorderLight = Color(0x221C1917)
+val LifeOSBorderDark = Color(0x28F2ECE1)
+val LifeOSOutlineLight = Color(0xFF968D82)
+val LifeOSOutlineDark = Color(0xFF665F57)
 
-// ---- Tactile Card Surface Material (legacy "Glass" slots) ------------------
+// ---- Tactile Paper Surface Material (legacy "Glass" slots) -----------------
 
-val GlassLight = Color(0xFCFFFFFF)
-val GlassDark = Color(0xF519231F)
-val GlassBorderLight = Color(0x1E143B32)
-val GlassBorderDark = Color(0x28D6E6DF)
+val GlassLight = Color(0xFCFFFDF9)
+val GlassDark = Color(0xF81C1A18)
+val GlassBorderLight = Color(0x241C1917)
+val GlassBorderDark = Color(0x2AEBE3D5)
 
-val GlassTopEdgeLight = Color(0x80FFFFFF)
-val GlassTopEdgeDark = Color(0x26E0EBE6)
-val GlassBottomEdgeLight = Color(0x14142822)
-val GlassBottomEdgeDark = Color(0x45000000)
+val GlassTopEdgeLight = Color(0xCCFFFFFF)
+val GlassTopEdgeDark = Color(0x26F2ECE1)
+val GlassBottomEdgeLight = Color(0x181C1917)
+val GlassBottomEdgeDark = Color(0x4D000000)
 
-val GlassSheenLight = Color(0x24FFFFFF)
-val GlassSheenDark = Color(0x14FFFFFF)
-val GlassInnerShadowLight = Color(0x10142822)
-val GlassInnerShadowDark = Color(0x38000000)
+val GlassSheenLight = Color(0x28FFFFFF)
+val GlassSheenDark = Color(0x12FFFFFF)
+val GlassInnerShadowLight = Color(0x101C1917)
+val GlassInnerShadowDark = Color(0x3D000000)
 
-/** Soft atmospheric botanical washes floating behind every screen. */
-val AmbientGlowLavenderLight = Color(0x30143B32) // soft eucalyptus pine haze
-val AmbientGlowMagentaLight = Color(0x2AC85A32)  // warm terracotta sun haze
-val AmbientGlowSkyLight = Color(0x28C5932C)      // antique gold mist
-val AmbientGlowLavenderDark = Color(0x3D1C5243)  // emerald haze (dark)
-val AmbientGlowMagentaDark = Color(0x28A94726)   // warm terracotta haze (dark)
-val AmbientGlowSkyDark = Color(0x266B5322)       // warm ochre haze (dark)
+/** Delicate sunlit paper washes floating behind every screen. */
+val AmbientGlowLavenderLight = Color(0x221B3B34) // soft ink forest mist
+val AmbientGlowMagentaLight = Color(0x22B84A2E)  // warm terracotta sun wash
+val AmbientGlowSkyLight = Color(0x24B8862D)      // antique ochre haze
+val AmbientGlowLavenderDark = Color(0x2E24574A)  // deep forest aura (dark)
+val AmbientGlowMagentaDark = Color(0x249E4026)   // warm ember wash (dark)
+val AmbientGlowSkyDark = Color(0x2270531F)       // antique brass haze (dark)
 
-// ---- Brand — Deep Botanical Pine, Burnished Terracotta, Antique Gold -------
+// ---- Brand — Deep Ink Forest, Burnt Terracotta Wax Seal, Antique Ochre -----
 
-/** Deep botanical pine — primary action & active identity hue. 12.6:1 on white. */
-val LifeOSPrimary = Color(0xFF143B32)
+/** Deep ink forest — primary action & active editorial identity. 12.1:1 on paper. */
+val LifeOSPrimary = Color(0xFF1B3B34)
 
-/** Deeper forest pine for pressed states and shadow depth. */
-val LifeOSPrimaryDeep = Color(0xFF0C2620)
+/** Deeper forest ink for pressed states and grounded depth. */
+val LifeOSPrimaryDeep = Color(0xFF102722)
 
-/** Burnished terracotta — warm expressive secondary accent for finance & action. */
-val LifeOSSecondary = Color(0xFFC85A32)
+/** Burnt terracotta wax seal — expressive secondary accent for highlights & action. */
+val LifeOSSecondary = Color(0xFFB84A2E)
 
-/** Soft eucalyptus tint container for active chips, badges, and highlight surfaces. */
-val LifeOSAccentLavender = Color(0xFFDCECE6)
+/** Soft eucalyptus linen container for active chips, badges, and selected states. */
+val LifeOSAccentLavender = Color(0xFFDFECE7)
 
-/** Antique ochre gold — streaks, personal milestones, and luminous highlights. */
-val LifeOSTertiary = Color(0xFFC5932C)
+/** Antique ochre — streaks, weather sun, milestones, and warm metallic accents. */
+val LifeOSTertiary = Color(0xFFB8862D)
 
-// Identity gradient stops — all deep enough to keep crisp white text at WCAG AA+:
-// Deep Pine 12.6:1, Rich Emerald Moss 8.4:1, Deep Burnished Terracotta 5.6:1.
-val PrismIndigo = Color(0xFF143B32) // deep botanical pine
-val PrismSky = Color(0xFF1F574A)    // rich moss emerald
-val PrismCoral = Color(0xFFA94726)  // deep burnished terracotta
+// Identity gradient stops — deep editorial inks maintaining WCAG AA+ under white:
+val PrismIndigo = Color(0xFF1B3B34) // deep ink forest
+val PrismSky = Color(0xFF28554A)    // botanical spruce
+val PrismCoral = Color(0xFFA64126)  // burnt terracotta seal
 
-/** Signature LifeOS identity gradient: Deep Pine -> Moss Emerald -> Burnished Terracotta. */
+/** Signature LifeOS editorial ink gradient. */
 val PrismSpectrum = listOf(PrismIndigo, PrismSky, PrismCoral)
 
 // ---- Premium highlight -----------------------------------------------------
 
-/** Antique gold reserved for streaks, milestones, and best-day highlights. */
-val LifeOSGold = Color(0xFFB5801C)
-val LifeOSGoldBright = Color(0xFFE5B852)
-val LifeOSGoldSoft = Color(0x2EE5B852)
+/** Antique ochre gold reserved for streaks, weather warmth, and milestones. */
+val LifeOSGold = Color(0xFFB07D22)
+val LifeOSGoldBright = Color(0xFFE3BA66)
+val LifeOSGoldSoft = Color(0x2CE3BA66)
 
 // ---- Semantic States -------------------------------------------------------
 
-val LifeOSSuccess = Color(0xFF2B7A54)
-val LifeOSWarning = Color(0xFFB56B14)
-val LifeOSDanger = Color(0xFFC0392B)
-val LifeOSInfo = Color(0xFF2B6B9E)
+val LifeOSSuccess = Color(0xFF2D7652)
+val LifeOSWarning = Color(0xFFB86C18)
+val LifeOSDanger = Color(0xFFB8332A)
+val LifeOSInfo = Color(0xFF2E648F)
 
-/** Neutral warm charcoal base for soft layered shadows. */
-val LifeOSShadow = Color(0xFF14211C)
+/** Warm espresso shadow base for soft stationery lift. */
+val LifeOSShadow = Color(0xFF1C1713)
 
 /** Soft dimming scrim behind sheets and modals. */
-val LifeOSScrim = Color(0x660E1613)
+val LifeOSScrim = Color(0x6B12100E)
 
 // ===========================================================================
-// Diary — Clothbound Editorial Journal Palette
-// Harmonized seamlessly with the Atelier Botanical system.
+// Diary — Editorial Paper & Warm Ink Journal Palette
 // ===========================================================================
 
-val DiaryMoodHappy = Color(0xFFD98A16)      // warm sunlit ochre
-val DiaryMoodCalm = Color(0xFF2B7A54)       // botanical sage
-val DiaryMoodSad = Color(0xFF476C9B)        // muted slate blue
-val DiaryMoodStressed = Color(0xFFC85A32)   // burnished terracotta
-val DiaryMoodExcited = Color(0xFF9C4B68)    // warm mulberry rose
+val DiaryMoodHappy = Color(0xFFD18617)      // sunlit ochre
+val DiaryMoodCalm = Color(0xFF2D7652)       // botanical sage
+val DiaryMoodSad = Color(0xFF476994)        // fountain slate blue
+val DiaryMoodStressed = Color(0xFFB84A2E)   // burnt terracotta
+val DiaryMoodExcited = Color(0xFF9C4762)    // vintage mulberry rose
 
-/** Deep pine-charcoal fountain ink for diary titles & entries. */
-val DiaryInkViolet = Color(0xFF1A2521)
+/** Warm espresso fountain ink for diary titles & entries. */
+val DiaryInkViolet = Color(0xFF1C1917)
 
-/** Soft warm sepia-sage for diary metadata & timestamps. */
-val DiaryInkSoft = Color(0xFF5D665F)
+/** Warm sepia-umber for diary metadata, timestamps, and captions. */
+val DiaryInkSoft = Color(0xFF635B52)
 
-/** Deep botanical pine fountain-pen ink for actionable diary controls. */
-val DiaryActionViolet = Color(0xFF143B32)
+/** Deep ink forest for actionable diary controls. */
+val DiaryActionViolet = Color(0xFF1B3B34)
 
-/** Tag-chip ink on warm linen chip fills. */
-val DiaryTagInk = Color(0xFF2F423B)
+/** Tag-chip ink on warm parchment chip fills. */
+val DiaryTagInk = Color(0xFF2E3834)
 
-// Warm archival linen paper tones.
-val DiaryPaperBase = Color(0xFFF2ECE0)      // sunlit linen desk
-val DiaryPaperCard = Color(0xFFFFFCF6)      // archival ivory leaf
-val DiaryLavender = Color(0xFFE7E0D0)       // soft parchment wash
-val DiaryHairline = Color(0xFFD9D0BE)       // tactile page border + timeline spine
-val DiaryRuledLine = Color(0xFFE1D8C5)      // subtle horizontal ink rule
-val DiaryMarginLine = Color(0xFFD27D60)     // warm terracotta left margin rule
-val DiaryRibbon = Color(0xFFC85A32)         // terracotta silk bookmark ribbon
-val DiarySaveDisabled = Color(0xFFE8E2D4)   // muted parchment disabled pill
-val DiaryPageShadow = Color(0x2014211C)     // soft drop shadow under pages
+// Archival cotton paper tones.
+val DiaryPaperBase = Color(0xFFF7F2E8)      // archival cotton paper desk
+val DiaryPaperCard = Color(0xFFFFFDF9)      // crisp cotton journal leaf
+val DiaryLavender = Color(0xFFEFE8DA)       // warm parchment wash
+val DiaryHairline = Color(0xFFDDD3C2)       // crisp stationery border + spine
+val DiaryRuledLine = Color(0xFFE4DAC8)      // subtle horizontal ink rule
+val DiaryMarginLine = Color(0xFFCE7C64)     // terracotta left margin rule
+val DiaryRibbon = Color(0xFFB84A2E)         // burnt terracotta bookmark ribbon
+val DiarySaveDisabled = Color(0xFFE8E1D3)   // muted parchment disabled pill
+val DiaryPageShadow = Color(0x221C1713)     // warm paper shadow
 
-// Harmonized pastel mood-pill fills.
-val DiaryMoodHappyPastel = Color(0xFFFEF3D6)
-val DiaryMoodCalmPastel = Color(0xFFDDF3E7)
-val DiaryMoodSadPastel = Color(0xFFDFEAF7)
-val DiaryMoodStressedPastel = Color(0xFFFCE4DB)
-val DiaryMoodExcitedPastel = Color(0xFFF7E2EA)
+// Harmonized editorial mood-pill fills.
+val DiaryMoodHappyPastel = Color(0xFFFCF0D4)
+val DiaryMoodCalmPastel = Color(0xFFDDF1E6)
+val DiaryMoodSadPastel = Color(0xFFDFE8F4)
+val DiaryMoodStressedPastel = Color(0xFFFAE2DA)
+val DiaryMoodExcitedPastel = Color(0xFFF6E0E7)
 
-// Second mood wave (Daily Memory redesign).
-val DiaryMoodAngry = Color(0xFFD45242)
-val DiaryMoodAnxious = Color(0xFFDE8B3E)
-val DiaryMoodTired = Color(0xFF6B7B99)
-val DiaryMoodAngryPastel = Color(0xFFFCE2DE)
-val DiaryMoodAnxiousPastel = Color(0xFFFCECD9)
-val DiaryMoodTiredPastel = Color(0xFFE4E9F2)
+// Extended mood wave (Daily Memory palette).
+val DiaryMoodAngry = Color(0xFFC74636)
+val DiaryMoodAnxious = Color(0xFFD48232)
+val DiaryMoodTired = Color(0xFF64738E)
+val DiaryMoodAngryPastel = Color(0xFFFBE0DC)
+val DiaryMoodAnxiousPastel = Color(0xFFFCEAD6)
+val DiaryMoodTiredPastel = Color(0xFFE3E7F0)
 
-val DiaryMoodNeutral = Color(0xFFA8B0AA)
+val DiaryMoodNeutral = Color(0xFFA39B91)

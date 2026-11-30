@@ -15,12 +15,12 @@ private val LightColors = lightColorScheme(
     onPrimaryContainer = LifeOSPrimary,
     secondary = LifeOSSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFCE5DC),
-    onSecondaryContainer = Color(0xFF5A200B),
+    secondaryContainer = Color(0xFFFBE2DA),
+    onSecondaryContainer = Color(0xFF5A1D0D),
     tertiary = LifeOSTertiary,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFF9ECCB),
-    onTertiaryContainer = Color(0xFF473105),
+    tertiaryContainer = Color(0xFFF8EBC8),
+    onTertiaryContainer = Color(0xFF473005),
     background = LifeOSBackgroundLight,
     onBackground = LifeOSTextPrimaryLight,
     surface = LifeOSSurfaceLight,
@@ -29,24 +29,24 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = LifeOSTextSecondaryLight,
     surfaceContainerHighest = LifeOSSurfaceVariantLight,
     outline = LifeOSOutlineLight,
-    outlineVariant = Color(0xFFD6D0C4),
+    outlineVariant = Color(0xFFDDD3C2),
     error = LifeOSDanger,
     onError = Color.White,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF6DD5B0),
-    onPrimary = Color(0xFF072B1F),
-    primaryContainer = Color(0xFF1B473A),
-    onPrimaryContainer = Color(0xFFC8F5E3),
-    secondary = Color(0xFFF08A65),
-    onSecondary = Color(0xFF3E1305),
-    secondaryContainer = Color(0xFF5B2715),
-    onSecondaryContainer = Color(0xFFFFDDD1),
-    tertiary = Color(0xFFE9BF63),
-    onTertiary = Color(0xFF362404),
-    tertiaryContainer = Color(0xFF5E4311),
-    onTertiaryContainer = Color(0xFFFFECC2),
+    primary = Color(0xFF74C9AE),
+    onPrimary = Color(0xFF0A2920),
+    primaryContainer = Color(0xFF1D4438),
+    onPrimaryContainer = Color(0xFFD0F4E7),
+    secondary = Color(0xFFEA8B6D),
+    onSecondary = Color(0xFF3E1407),
+    secondaryContainer = Color(0xFF572617),
+    onSecondaryContainer = Color(0xFFFFDDD2),
+    tertiary = Color(0xFFE3BA66),
+    onTertiary = Color(0xFF362405),
+    tertiaryContainer = Color(0xFF543D12),
+    onTertiaryContainer = Color(0xFFFFEBC2),
     background = LifeOSBackgroundDark,
     onBackground = LifeOSTextPrimaryDark,
     surface = LifeOSSurfaceDark,
@@ -55,8 +55,8 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant = LifeOSTextSecondaryDark,
     surfaceContainerHighest = LifeOSSurfaceVariantDark,
     outline = LifeOSOutlineDark,
-    outlineVariant = Color(0xFF2F3D38),
-    error = Color(0xFFFF8F85),
+    outlineVariant = Color(0xFF35312C),
+    error = Color(0xFFFF8C82),
     onError = Color(0xFF4A0D08),
 )
 
@@ -80,7 +80,7 @@ val LocalGlassColors = staticCompositionLocalOf {
     )
 }
 
-/** The three ambient botanical washes floating behind every screen. */
+/** Three delicate editorial ambient washes floating behind every screen. */
 data class AmbientGlowColors(val primary: Color, val secondary: Color, val tertiary: Color)
 
 val LocalAmbientGlowColors = staticCompositionLocalOf {
@@ -160,14 +160,14 @@ fun LifeOSTheme(
     }
     val semanticColors = if (darkTheme) {
         LifeOSSemanticColors(
-            success = Color(0xFF6DD5B0),
-            onSuccess = Color(0xFF072B1F),
-            warning = Color(0xFFF0B85A),
+            success = Color(0xFF74C9AE),
+            onSuccess = Color(0xFF0A2920),
+            warning = Color(0xFFE8B45A),
             onWarning = Color(0xFF2E1B04),
-            info = Color(0xFF7CB8E8),
+            info = Color(0xFF7BB5E0),
             border = LifeOSBorderDark,
             muted = LifeOSTextMutedDark,
-            gold = Color(0xFFE9BF63),
+            gold = Color(0xFFE3BA66),
             goldSoft = LifeOSGoldSoft,
             shadow = Color.Black,
         )

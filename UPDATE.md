@@ -1,6 +1,34 @@
 # LifeOS — UPDATE
 
-Change log for the `fix/audit-hardening` branch (UI/UX + navigation audit and redesign, 2026-09-17).
+Change log for LifeOS (newest updates first; historical branch entries preserved below).
+
+## 2026-11-30 — Editorial Paper & Warm Ink Full-App Redesign, Diary Overhaul, Top-Bar App Lock, Auto Exact Alarms & Key-Free Live Weather
+
+### Design System & Shared UI Components
+- **Editorial Paper & Warm Ink palette** (`Color.kt`, `Theme.kt`, `DiaryDesign2.kt`): unified light mode (archival cotton paper `#F7F2E8`, ivory card `#FFFDF9`, espresso ink `#1C1917`, deep ink forest primary `#1B3B34`, burnt terracotta wax-seal secondary `#B84A2E`, antique ochre tertiary `#B8862D`) and warm charcoal folio dark mode (`#121110` canvas, `#1C1A18` graphite cards, `#F2ECE1` warm linen ink, `#74C9AE` eucalyptus sage primary, `#EA8B6D` soft terracotta secondary, `#E3BA66` warm gold tertiary).
+- **Shared primitives** (`LiquidGlass.kt`, `LifeOSBottomBar.kt`, `LifeOSKitExtras.kt`, `LiveWeatherBanner.kt`): paper-and-ink elevation surfaces, hairline rules, subtle paper-grain ambient background, terracotta active-tab indicator pill on the bottom bar (`Home · Expenses · + Capture · Habits · Life`), and shared `LiveWeatherPill`.
+
+### Diary Full Redesign & Feature Fixes
+- **Diary Home (`DiaryHomeScreen2.kt`, `DiaryDateStrip.kt`)**: horizontal interactive date strip with terracotta memory dots and Today quick-jump pill, live key-free `LiveWeatherPill`, horizontal mood filter strip, daily stats ribbon, rich paper entry cards with inline Coil photo thumbnails, voice memo & place stamps, and one-tap favorite toggle (`DiaryViewModel.toggleFavorite`).
+- **Diary Editor (`DiaryEditor.kt`)**: ruled/plain paper toggle (`isRuledPaper`), live word + character counter, Forest Ink Save button, and a 100% functional 4-button toolbar (Theme, Stickers, Lists, Photos/Voice) with all previously stubbed/dead actions removed.
+- **Diary Detail (`DiaryDetailScreen.kt`)**: renders entry title, inline voice memo playback (`DetailVoiceMemoCard` backed by `DiaryAudioPlayer`), and live `DiaryWeatherRow`.
+- **Diary Calendar & Insights (`DiaryCalendarScreen.kt`, `DiaryInsightsScreen.kt`)**: fixed `DiaryCalendarScreen` previous-month button so users can browse earlier months when viewing the current month; refreshed `DiaryInsightsScreen` accents and privacy note.
+
+### App Lock, Auto Exact Alarms & Key-Free Real-Time Weather
+- **Top-Bar App Lock + Settings (`HomeScreen.kt`, `LifeTimelineScreen.kt`, `SettingsScreen.kt`, `MainActivity.kt`)**: added a 48dp Lock/LockOpen button in Home and Life Timeline headers (immediately locks via `AppLockManager.lock()` when PIN is active, or opens `AppLockSetup` when off), plus an upgraded Settings App Lock card with live status pill and "Lock LifeOS now".
+- **Auto Exact Alarms & Battery Reliability (`AndroidManifest.xml`, `PermissionManager.kt`, `SettingsScreen.kt`)**: declared `android.permission.USE_EXACT_ALARM` (auto-granted on Android 13+) alongside `SCHEDULE_EXACT_ALARM` so reminders and `setAlarmClock` alarms fire on time without manual prompt friction; added a Background Battery Reliability row in Settings (`isIgnoringBatteryOptimizations` / `openBatteryOptimizationSettings`).
+- **Key-Free Live Weather (`WeatherRepository.kt`, `DiaryWeather.kt`, `ServiceLocator.kt`)**: implemented `OpenMeteoWeatherSource` (`https://api.open-meteo.com/v1/forecast`, no API key required) with 15-minute coordinate-rounded cache, WMO weather code mapping, and honest `NETWORK_UNAVAILABLE` offline handling, surfaced on Home and Diary.
+
+### Feature Scope Adjustments
+- **Removed**: AI Assistant chat (`Screen.AiAssistant`, `AiAssistantScreen` route, Home `AiNudge`) and Automatic Expense Capture (`AutoCaptureCard` in Settings, `TransactionCaptureService` manifest registration, `BIND_NOTIFICATION_LISTENER_SERVICE`, notification-listener `<queries>`).
+- **Kept**: Gemini AI Audio Transcription (`gemini-3.5-transcribe` via Firebase AI Logic + App Check), Google AI voice input/transcription (`LifeVoiceInputController`, Home Mic button, Capture Hub Transcribe Audio, `AudioRecorderScreen`, `AudioPlayerScreen`), manual Expenses tracker, and Room schema v7 (unchanged; zero migrations).
+
+### Verification (executed)
+```text
+compile_applet (:app:assembleDebug)   → BUILD SUCCESSFUL
+gradle :app:testDebugUnitTest         → BUILD SUCCESSFUL (all JVM unit tests including OpenMeteoWeatherTest & BottomBarVisibilityTest pass, 0 failures)
+```
+Instrumentation tests (`connectedDebugAndroidTest`) require a physical device or emulator and were not executed in this environment.
 
 ## 2026-11-02 — LifeOS Diary rich-content redesign
 

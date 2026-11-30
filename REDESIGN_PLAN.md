@@ -1,7 +1,33 @@
-# LifeOS Redesign — Working Plan (v3 "Aurora Noir")
+# LifeOS Redesign — Working Plan
 
-Direction chosen by the user: **a new premium visual language**, built on top of
-the current working tree (nothing discarded), adding AI/insights, a Notes +
+## v6 — Editorial Paper & Warm Ink Redesign (2026-11-30, Current)
+
+LifeOS has moved from the historical v3 Aurora Noir / pastel experiments to a unified **Editorial Paper & Warm Ink** design system across every screen and shared component:
+
+| Role | Light (Archival Cotton Paper) | Dark (Warm Charcoal Folio) |
+|------|-------------------------------|----------------------------|
+| Canvas / Background | `#F7F2E8` | `#121110` |
+| Elevated Card Surface | `#FFFDF9` | `#1C1A18` |
+| Primary Ink / Text | `#1C1917` | `#F2ECE1` |
+| Primary Accent (Deep Ink Forest / Eucalyptus Sage) | `#1B3B34` | `#74C9AE` |
+| Secondary Accent (Burnt Terracotta Wax Seal) | `#B84A2E` | `#EA8B6D` |
+| Tertiary Accent (Antique Ochre / Warm Gold) | `#B8862D` | `#E3BA66` |
+
+### Completed in v6 (2026-11-30)
+- [x] Unified Editorial Paper & Warm Ink tokens in `Color.kt`, `Theme.kt`, `DiaryDesign2.kt`, `LiquidGlass.kt`, `LifeOSBottomBar.kt`, and `LifeOSKitExtras.kt`.
+- [x] Full Diary overhaul (`DiaryHomeScreen2`, `DiaryDateStrip`, `DiaryEditor` ruled/plain paper toggle & word+char counter with all dead stubs removed, `DiaryDetailScreen` inline voice memo player + title + live weather, `DiaryCalendarScreen` previous-month fix, `DiaryInsightsScreen`).
+- [x] Top-bar App Lock action on Home & Life Timeline + Settings App Lock card with instant lock.
+- [x] Key-free real-time Open-Meteo weather (`OpenMeteoWeatherSource`, 15-min cache) on Home and Diary via `LiveWeatherPill` and `DiaryWeatherRow`.
+- [x] Automatic exact alarm reliability (`USE_EXACT_ALARM` + `SCHEDULE_EXACT_ALARM` + Settings Battery Optimization status row).
+- [x] Removed AI Assistant chat (`Screen.AiAssistant`, Home `AiNudge`) and Automatic Expense Capture (`AutoCaptureCard`, `TransactionCaptureService` manifest service).
+- [x] Preserved Gemini AI Audio Transcription (`gemini-3.5-transcribe`), Google AI voice input (`LifeVoiceInputController`), manual Expenses tab, and Room schema v7.
+
+---
+
+## Historical Plan — v3 "Aurora Noir" (Superseded by v6)
+
+Direction chosen in v3: **a new premium visual language**, built on top of
+the working tree (nothing discarded), adding AI/insights, a Notes +
 Capture hub, and global search/widgets, while removing dead code.
 
 ## The new design language — "Aurora Noir"

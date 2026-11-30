@@ -2,48 +2,37 @@ package com.lifeos.app.data.repository
 
 import com.lifeos.app.domain.model.DiaryAttachment
 import com.lifeos.app.domain.model.DiaryWeather
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 /**
- * Resolves the weather shown beside a diary entry.
- *
- * ## Why this exists but never returns a reading
- *
- * A stock LifeOS build declares **no INTERNET permission** — a deliberate,
- * documented choice (see `AndroidManifest.xml` and `docs/08_SECURITY.md`):
- * diary text, audio, photos and location never leave the device, and the app
- * contains no HTTP client, no API key and no network code at all.
- *
- * Every hosted weather API needs that permission, so obtaining real weather
- * would mean reversing a core privacy guarantee of the product. This build
- * therefore keeps the seam but reports
- * [DiaryWeather.UnavailableReason.NO_SOURCE_OFFLINE_ONLY] instead of
- * fabricating a temperature, an icon or a condition string. The Diary UI
- * renders that as an honest "unavailable" row.
- *
- * To make weather real later, implement [DiaryWeatherSource] against a source
- * the product has explicitly approved, register it in `ServiceLocator`, and the
- * existing composables will start showing [DiaryWeather.Available] with no UI
- * change. No composable, entity or migration is coupled to the source.
+ * Resolves real-time weather for a geographic place (Home header & Diary entries).
  */
 interface WeatherRepository {
     suspend fun weatherFor(place: DiaryAttachment.Place?): DiaryWeather
 }
 
-/** A real, permitted source of weather observations. No such source ships today. */
+/** A real source of current weather observations. */
 interface DiaryWeatherSource {
-    /** True when this build is permitted to perform the lookup at all. */
+    /** True when this source can perform live weather lookups. */
     val isAvailable: Boolean
 
     /** Human-readable explanation shown when [isAvailable] is false. */
     val unavailableReason: DiaryWeather.UnavailableReason
+
+    /** Performs a lookup for [latitude], [longitude] when [isAvailable] is true. */
+    suspend fun fetchCurrentWeather(latitude: Double, longitude: Double): DiaryWeather =
+        DiaryWeather.Unavailable(unavailableReason)
 }
 
 /**
- * The offline-first source: never available, never fabricating.
- *
- * It is a real object rather than a `null` so the dependency graph, the
- * ViewModels and the composables are all exercised exactly as they would be
- * with a working source — only the outcome differs.
+ * Offline-only weather source preserved for unit tests and offline configurations.
+ * Never fabricates readings.
  */
 class OfflineOnlyWeatherSource : DiaryWeatherSource {
     override val isAvailable: Boolean = false
@@ -51,21 +40,144 @@ class OfflineOnlyWeatherSource : DiaryWeatherSource {
         DiaryWeather.UnavailableReason.NO_SOURCE_OFFLINE_ONLY
 }
 
+/**
+ * Real-time, zero-API-key weather source powered by the Open-Meteo public forecast API.
+ *
+ * Uses coordinate-rounded 15-minute in-memory caching so Home and Diary refreshes stay
+ * responsive and respectful of network bandwidth, and returns honest
+ * [DiaryWeather.UnavailableReason.NETWORK_UNAVAILABLE] when offline or timed out.
+ */
+class OpenMeteoWeatherSource(
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val cacheTtlMillis: Long = DEFAULT_CACHE_TTL_MILLIS,
+    private val fetcher: suspend (String) -> String? = ::defaultHttpGet
+) : DiaryWeatherSource {
+
+    override val isAvailable: Boolean = true
+    override val unavailableReason: DiaryWeather.UnavailableReason =
+        DiaryWeather.UnavailableReason.NETWORK_UNAVAILABLE
+
+    private data class CachedReading(
+        val weather: DiaryWeather.Available,
+        val fetchedAtMillis: Long
+    )
+
+    private val cache = ConcurrentHashMap<String, CachedReading>()
+
+    override suspend fun fetchCurrentWeather(latitude: Double, longitude: Double): DiaryWeather {
+        val now = clockMillis()
+        val key = cacheKey(latitude, longitude)
+        cache[key]?.let { cached ->
+            if (now - cached.fetchedAtMillis in 0..cacheTtlMillis) {
+                return cached.weather
+            }
+        }
+
+        val url = buildForecastUrl(latitude, longitude)
+        val body = runCatching { fetcher(url) }.getOrNull()
+            ?: return DiaryWeather.Unavailable(DiaryWeather.UnavailableReason.NETWORK_UNAVAILABLE)
+
+        val parsed = OpenMeteoParser.parseCurrentWeather(body, now)
+            ?: return DiaryWeather.Unavailable(DiaryWeather.UnavailableReason.NETWORK_UNAVAILABLE)
+
+        cache[key] = CachedReading(parsed, now)
+        return parsed
+    }
+
+    companion object {
+        private const val DEFAULT_CACHE_TTL_MILLIS = 15L * 60L * 1000L
+        private const val CONNECT_TIMEOUT_MS = 6_000
+        private const val READ_TIMEOUT_MS = 6_000
+
+        internal fun cacheKey(latitude: Double, longitude: Double): String {
+            val latBucket = (latitude * 100.0).roundToInt()
+            val lonBucket = (longitude * 100.0).roundToInt()
+            return "$latBucket,$lonBucket"
+        }
+
+        internal fun buildForecastUrl(latitude: Double, longitude: Double): String =
+            String.format(
+                Locale.US,
+                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code&timezone=auto",
+                latitude,
+                longitude
+            )
+
+        private suspend fun defaultHttpGet(urlString: String): String? = withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "LifeOS-Android/1.0")
+                }
+                if (connection.responseCode !in 200..299) return@withContext null
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } catch (_: Exception) {
+                null
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
+}
+
+/**
+ * Pure-Kotlin parser and WMO weather-code mapper for Open-Meteo current forecast JSON.
+ * Dependency-free so it executes identically on Android and pure JVM unit tests.
+ */
+object OpenMeteoParser {
+
+    private val currentBlockRegex = Regex("\"current\"\\s*:\\s*\\{([^}]*)\\}")
+    private val tempRegex = Regex("\"temperature_2m\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)")
+    private val codeRegex = Regex("\"weather_code\"\\s*:\\s*(\\d+)")
+
+    fun parseCurrentWeather(json: String, observedAtEpochMillis: Long): DiaryWeather.Available? {
+        val currentBlock = currentBlockRegex.find(json)?.groupValues?.getOrNull(1) ?: return null
+        val temp = tempRegex.find(currentBlock)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return null
+        val code = codeRegex.find(currentBlock)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return DiaryWeather.Available(
+            temperatureCelsius = temp,
+            condition = conditionForWmoCode(code),
+            observedAtEpochMillis = observedAtEpochMillis
+        )
+    }
+
+    fun conditionForWmoCode(code: Int?): String = when (code) {
+        0 -> "Clear sky"
+        1 -> "Mainly clear"
+        2 -> "Partly cloudy"
+        3 -> "Overcast"
+        45, 48 -> "Foggy"
+        51, 53, 55 -> "Drizzle"
+        56, 57 -> "Freezing drizzle"
+        61 -> "Light rain"
+        63 -> "Rain"
+        65 -> "Heavy rain"
+        66, 67 -> "Freezing rain"
+        71 -> "Light snow"
+        73 -> "Snow"
+        75 -> "Heavy snow"
+        77 -> "Snow grains"
+        80, 81, 82 -> "Rain showers"
+        85, 86 -> "Snow showers"
+        95 -> "Thunderstorm"
+        96, 99 -> "Storm & hail"
+        else -> "Fair"
+    }
+}
+
 class WeatherRepositoryImpl(
     private val source: DiaryWeatherSource
 ) : WeatherRepository {
 
     override suspend fun weatherFor(place: DiaryAttachment.Place?): DiaryWeather = when {
-        // No place attached -> there is nothing to look up, and nothing to guess.
         place == null -> DiaryWeather.Unavailable(DiaryWeather.UnavailableReason.NO_LOCATION)
-        // Guarded by the UI's real permission state; if we ever get here the
-        // user has not consented, so we report it instead of looking anything up.
         place.placeName.isEmpty() && place.latitude == 0.0 && place.longitude == 0.0 ->
             DiaryWeather.Unavailable(DiaryWeather.UnavailableReason.LOCATION_UNAVAILABLE)
         !source.isAvailable -> DiaryWeather.Unavailable(source.unavailableReason)
-        // A source that is available would perform the lookup here. Until one
-        // is approved and registered this branch is unreachable by construction,
-        // and we still never return a hardcoded reading.
-        else -> DiaryWeather.Unavailable(DiaryWeather.UnavailableReason.NO_SOURCE_OFFLINE_ONLY)
+        else -> source.fetchCurrentWeather(place.latitude, place.longitude)
     }
 }

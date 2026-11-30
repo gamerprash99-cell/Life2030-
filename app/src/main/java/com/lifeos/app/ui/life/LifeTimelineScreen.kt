@@ -24,10 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.VerticalAlignTop
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -87,6 +89,8 @@ fun LifeTimelineScreen(
     onOpenItem: (TimelineItem) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSearch: () -> Unit,
+    isAppLockActive: Boolean = false,
+    onLockClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val locator = LocalServiceLocator.current
@@ -140,6 +144,8 @@ fun LifeTimelineScreen(
                 LifeTimelineHeader(
                     query = state.query,
                     onQueryChange = viewModel::onQueryChange,
+                    isAppLockActive = isAppLockActive,
+                    onLockClick = onLockClick,
                     onOpenProfile = onOpenProfile,
                     onOpenSearch = onOpenSearch,
                     onPickDate = { showDatePicker = true }
@@ -248,6 +254,8 @@ fun LifeTimelineScreen(
 private fun LifeTimelineHeader(
     query: String,
     onQueryChange: (String) -> Unit,
+    isAppLockActive: Boolean,
+    onLockClick: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSearch: () -> Unit,
     onPickDate: () -> Unit
@@ -255,7 +263,7 @@ private fun LifeTimelineHeader(
     Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
@@ -280,6 +288,14 @@ private fun LifeTimelineHeader(
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
+            LifeOSIconButton(
+                icon = if (isAppLockActive) Icons.Filled.Lock else Icons.Outlined.LockOpen,
+                contentDescription = if (isAppLockActive) "Lock LifeOS now" else "Set up App Lock",
+                onClick = onLockClick,
+                size = 48.dp,
+                tint = if (isAppLockActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("timeline_app_lock_button")
+            )
             LifeOSIconButton(
                 icon = Icons.Filled.CalendarMonth,
                 contentDescription = "Jump to a date",

@@ -600,8 +600,8 @@ private fun PrivacyNote() {
                 .background(DiaryActionViolet)
         )
         Text(
-            "Every figure here is calculated on this device, from your own entries. " +
-                "Nothing is uploaded, and this app holds no internet permission.",
+            "Every figure here is calculated locally on this device from your own entries. " +
+                "Your diary text is never uploaded.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -661,10 +661,9 @@ private fun NumberRow(label: String, value: String) {
 private fun epochDayAsText(epochDay: Long): String =
     java.time.LocalDate.ofEpochDay(epochDay).format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))
 
-/** The two ends of the day-by-day chart. Fixed, because the bar's *height*
- *  carries the magnitude and the colour only carries the direction. */
-private val PositiveInk = Color(0xFF10B981)
-private val NegativeInk = Color(0xFF6366F1)
+/** The two ends of the day-by-day chart. Harmonized with Editorial Paper & Warm Ink. */
+private val PositiveInk = Color(0xFF2D7652)
+private val NegativeInk = Color(0xFFB84A2E)
 
 /**
  * A wrapped row of chips.

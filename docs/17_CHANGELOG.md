@@ -16,6 +16,30 @@ output.
 
 ---
 
+## [Unreleased] — Editorial Paper & Warm Ink Full-App & Diary Redesign, Top-Bar App Lock, Auto Exact Alarms & Key-Free Live Weather (2026-11-30)
+
+### Added
+- **Key-free real-time weather (`OpenMeteoWeatherSource`, `LiveWeatherBanner.kt`)**: live Open-Meteo current weather (no API key, 15-minute coordinate-rounded cache, WMO weather code mapping, honest `NETWORK_UNAVAILABLE` offline state) displayed on Home and Diary via `LiveWeatherPill` and `DiaryWeatherRow`.
+- **Top-bar App Lock (`HomeScreen.kt`, `LifeTimelineScreen.kt`, `SettingsScreen.kt`)**: 48dp Lock/LockOpen action in Home and Life Timeline headers (locks immediately when PIN is active; opens `AppLockSetup` when off) plus Settings App Lock status card with instant "Lock LifeOS now".
+- **Automatic exact alarm permission & battery reliability (`AndroidManifest.xml`, `PermissionManager.kt`, `SettingsScreen.kt`)**: declared `USE_EXACT_ALARM` alongside `SCHEDULE_EXACT_ALARM` for automatic on-time Android 13+ alarms and added a Background Battery Reliability row in Settings.
+- **Unit tests**: `OpenMeteoWeatherTest.kt` covering JSON parsing, WMO code labels, 15-minute cache, offline fallback, and repository integration.
+
+### Changed
+- **Editorial Paper & Warm Ink design system**: unified light mode (archival cotton paper `#F7F2E8`, ivory cards `#FFFDF9`, espresso ink `#1C1917`, deep ink forest `#1B3B34`, burnt terracotta `#B84A2E`, antique ochre `#B8862D`) and warm charcoal folio dark mode (`#121110`, `#1C1A18`, `#F2ECE1`, `#74C9AE`, `#EA8B6D`, `#E3BA66`) across `Color.kt`, `Theme.kt`, `DiaryDesign2.kt`, `LiquidGlass.kt`, `LifeOSBottomBar.kt`, and `LifeOSKitExtras.kt`.
+- **Diary full overhaul**: `DiaryHomeScreen2` (date strip with terracotta memory dots, Today jump, `LiveWeatherPill`, mood filter chips, daily stats ribbon, rich cards with Coil photo thumbnails, voice memo & place stamps, one-tap favorite toggle), `DiaryEditor` (ruled/plain paper toggle, live word + character counter, 100% functional 4-button toolbar with dead stubs removed), `DiaryDetailScreen` (title, inline `DetailVoiceMemoCard` playback, live weather), `DiaryInsightsScreen`.
+
+### Fixed
+- **Diary Calendar previous-month navigation (`DiaryCalendarScreen.kt`)**: fixed `onPreviousMonth` button being disabled on the current month.
+
+### Removed
+- **AI Assistant chat**: removed `Screen.AiAssistant`, `AiAssistantScreen` route, and Home `AiNudge`.
+- **Automatic Expense Capture**: removed `AutoCaptureCard` from Settings and removed `TransactionCaptureService`, `BIND_NOTIFICATION_LISTENER_SERVICE`, and notification-listener `<queries>` from `AndroidManifest.xml`.
+
+### Preserved
+- **Gemini AI Audio Transcription** (`gemini-3.5-transcribe` via Firebase AI Logic + App Check), **Google AI Voice** (`LifeVoiceInputController`, Home Mic button, Capture Hub Transcribe Audio, `AudioRecorderScreen`, `AudioPlayerScreen`), **Manual Expenses** (`ExpensesScreen` root tab), and **Room schema v7** (no schema changes or migrations).
+
+---
+
 ## [Unreleased] — Permanent redesign: Notes retired, Expenses in bottom nav, Life becomes Timeline, Audio is real (2026-11-01)
 
 ### Navigation / IA

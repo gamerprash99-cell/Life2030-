@@ -378,28 +378,29 @@ fun LifeOSSkeletonList(
     }
 }
 
-/** A circular glass icon button with spring press feedback. */
+/** A circular editorial stationery icon button with spring press feedback and 48dp minimum touch target. */
 @Composable
 fun LifeOSIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 48.dp,
     tint: Color = MaterialTheme.colorScheme.onSurface
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, spring(stiffness = 900f), label = "iconBtn")
+    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, spring(stiffness = 900f), label = "iconBtn")
+    val targetSize = if (size < LifeOSSpacing.minTouchTarget) LifeOSSpacing.minTouchTarget else size
     Box(
         modifier
-            .size(size)
+            .size(targetSize)
             .scale(scale)
-            .liquidGlass(shape = CircleShape, tint = MaterialTheme.colorScheme.primary, interactive = true, pressed = pressed, elevation = 4.dp)
+            .liquidGlass(shape = CircleShape, tint = MaterialTheme.colorScheme.primary, interactive = true, pressed = pressed, elevation = 2.dp)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size * 0.48f))
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size((size * 0.44f).coerceIn(18.dp, 24.dp)))
     }
 }
 

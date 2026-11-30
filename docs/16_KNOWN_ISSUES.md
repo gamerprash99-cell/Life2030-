@@ -64,19 +64,11 @@
 
 ---
 
-### Issue #7 — AI Assistant chat does not use real app data as context
+### Issue #7 — [RESOLVED / RETIRED] AI Assistant chat removed (2026-11-30)
 
-- **Severity**: 🟢 Low (functional limitation, not a bug)
-- **Description**: `AiRepository.chat()` supports an optional `contextBlock`
-  parameter, but `ui/ai/AiAssistantScreen.kt` always passes `null`.
-- **Reproduction**: Ask the AI Assistant "What tasks do I have today?"
-- **Expected behavior** (if this were wired up): A context-aware answer
-  referencing real task data.
-- **Actual behavior**: The AI has no way to know; it will either say so or
-  hallucinate a generic answer.
-- **Current workaround**: None — this is a scoped-out feature, not a defect
-  in what exists.
-- **Status**: Open
+- **Severity**: 🟢 Resolved / Retired
+- **Description**: The former `Screen.AiAssistant` chat route and Home `AiNudge` (which passed `contextBlock = null`) have been removed from navigation and Home. **Gemini AI Audio Transcription** (`gemini-3.5-transcribe` via Firebase AI Logic + App Check) and **Google AI Voice** (`LifeVoiceInputController`) remain active and supported.
+- **Status**: Resolved (2026-11-30)
 
 ---
 

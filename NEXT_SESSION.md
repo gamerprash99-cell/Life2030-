@@ -1,10 +1,22 @@
 # LifeOS — Next Session Handoff
 
-**Prepared:** 2026-10-30
+**Updated:** 2026-11-30
 **Repository:** https://github.com/gamerprash99-cell/Life2030-  
 **Target:** `main` (never push to `main` directly; open a PR)
 
-## 2026-10-31 follow-up status
+## 2026-11-30 current status — Editorial Paper & Warm Ink Redesign Complete
+
+- **Visual System**: Unified **Editorial Paper & Warm Ink** theme across `Color.kt`, `Theme.kt`, `DiaryDesign2.kt`, `LiquidGlass.kt`, `LifeOSBottomBar.kt`, and `LifeOSKitExtras.kt` (archival cotton paper light `#F7F2E8` + deep ink forest `#1B3B34` + terracotta `#B84A2E`; warm charcoal folio dark `#121110` + eucalyptus sage `#74C9AE`).
+- **Diary Overhaul**: Redesigned `DiaryHomeScreen2`, `DiaryDateStrip`, `DiaryEditor` (ruled/plain toggle, word+char counter, zero dead stubs), `DiaryDetailScreen` (title, inline voice memo player, live weather), `DiaryCalendarScreen` (fixed previous-month navigation), and `DiaryInsightsScreen`.
+- **App Lock**: Added 48dp Lock/LockOpen button in `HomeScreen` and `LifeTimelineScreen` headers + upgraded `SettingsScreen` App Lock card with instant lock.
+- **Exact Alarms & Reliability**: Declared `USE_EXACT_ALARM` alongside `SCHEDULE_EXACT_ALARM` in `AndroidManifest.xml` + added Background Battery Reliability guidance in `SettingsScreen`.
+- **Key-Free Live Weather**: Integrated `OpenMeteoWeatherSource` (no API key, 15-min coordinate-rounded cache, WMO codes, offline fallback) on Home and Diary.
+- **Scope Cleanup**: Removed AI Assistant chat (`Screen.AiAssistant`, Home `AiNudge`) and Automatic Expense Capture (`AutoCaptureCard`, `TransactionCaptureService` manifest registration, `BIND_NOTIFICATION_LISTENER_SERVICE`). Preserved **Gemini AI Audio Transcription** (`gemini-3.5-transcribe`), **Google AI Voice** (`LifeVoiceInputController`), manual **Expenses** tab, and Room schema v7.
+- **Docs**: All root and `docs/` Markdown files updated to reflect the 2026-11-30 architecture and UI contract.
+
+---
+
+## 2026-10-31 follow-up status (Historical)
 
 - Branch `fix/habits-undo-and-autonomous-bug-audit` (based on `origin/main`
   at `54bf82c`) fixes the reported habit-wizard blank blocker and check-in

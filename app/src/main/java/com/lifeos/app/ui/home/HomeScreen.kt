@@ -24,18 +24,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,9 +76,9 @@ import com.lifeos.app.ui.components.LifeOSPill
 import com.lifeos.app.ui.components.LifeOSSurface
 import com.lifeos.app.ui.components.LifeOSTimelineItem
 import com.lifeos.app.ui.components.LifeOSWeeklyRhythm
+import com.lifeos.app.ui.components.LiveWeatherPill
 import com.lifeos.app.ui.components.ProfileAvatar
 import com.lifeos.app.ui.components.liquidGlass
-import com.lifeos.app.ui.components.prismBrush
 import com.lifeos.app.ui.theme.LifeOSElevation
 import com.lifeos.app.ui.theme.LifeOSGoldBright
 import com.lifeos.app.ui.theme.LifeOSMonoFamily
@@ -98,8 +98,9 @@ fun HomeScreen(
     onOpenSnap: () -> Unit,
     onOpenTimelineItem: (TimelineItem) -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenAi: () -> Unit,
-    onOpenTranscribe: () -> Unit = {}
+    onOpenTranscribe: () -> Unit = {},
+    isAppLockActive: Boolean = false,
+    onLockClick: () -> Unit = {}
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: HomeViewModel = viewModel(
@@ -119,7 +120,16 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.sectionSpacing)
     ) {
-        item { HomeHeader(summary, onOpenTranscribe, onOpenSearch, onOpenProfile) }
+        item {
+            HomeHeader(
+                summary = summary,
+                isAppLockActive = isAppLockActive,
+                onLockClick = onLockClick,
+                onOpenTranscribe = onOpenTranscribe,
+                onOpenSearch = onOpenSearch,
+                onOpenProfile = onOpenProfile
+            )
+        }
 
         item { DailyUpdateHero(summary) }
 
@@ -282,8 +292,6 @@ fun HomeScreen(
                     )
                 }
             }
-
-            item { AiNudge(onOpenAi) }
         }
     }
 }
@@ -291,59 +299,81 @@ fun HomeScreen(
 @Composable
 private fun HomeHeader(
     summary: HomeSummary?,
+    isAppLockActive: Boolean,
+    onLockClick: () -> Unit,
     onOpenTranscribe: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenProfile: () -> Unit
 ) {
-    Row(
+    Column(
         Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondary)
-                )
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondary)
+                    )
+                    Text(
+                        (summary?.dateLabel?.takeIf { it.isNotBlank() } ?: "TODAY").uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
-                    (summary?.dateLabel?.takeIf { it.isNotBlank() } ?: "TODAY").uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    summary?.greeting ?: "Hello",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                summary?.greeting ?: "Hello",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            LifeOSIconButton(
+                icon = if (isAppLockActive) Icons.Filled.Lock else Icons.Outlined.LockOpen,
+                contentDescription = if (isAppLockActive) "Lock LifeOS now" else "Set up App Lock",
+                onClick = onLockClick,
+                size = 48.dp,
+                tint = if (isAppLockActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home_app_lock_button")
+            )
+            LifeOSIconButton(
+                icon = Icons.Filled.Mic,
+                contentDescription = "Transcribe audio with Google AI",
+                onClick = onOpenTranscribe,
+                size = 48.dp,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.testTag("home_transcribe_button")
+            )
+            LifeOSIconButton(
+                icon = Icons.Filled.Search,
+                contentDescription = "Search",
+                onClick = onOpenSearch,
+                size = 48.dp,
+                modifier = Modifier.testTag("home_search_button")
+            )
+            ProfileAvatar(
+                size = 48.dp,
+                onClick = onOpenProfile,
+                modifier = Modifier.testTag("home_profile_avatar")
             )
         }
-        LifeOSIconButton(
-            icon = Icons.Filled.Mic,
-            contentDescription = "Transcribe audio",
-            onClick = onOpenTranscribe,
-            modifier = Modifier.testTag("home_transcribe_button")
-        )
-        LifeOSIconButton(
-            icon = Icons.Filled.Search,
-            contentDescription = "Search",
-            onClick = onOpenSearch,
-            size = 48.dp,
-            modifier = Modifier.testTag("home_search_button")
-        )
-        ProfileAvatar(
-            size = 48.dp,
-            onClick = onOpenProfile,
-            modifier = Modifier.testTag("home_profile_avatar")
+
+        // Real-time key-free Open-Meteo weather strip
+        LiveWeatherPill(
+            modifier = Modifier.testTag("home_weather_pill")
         )
     }
 }
@@ -552,58 +582,6 @@ private fun QuickAction(
     }
 }
 
-@Composable
-private fun AiNudge(onOpenAi: () -> Unit) {
-    LifeOSSurface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_ai_nudge"),
-        tint = MaterialTheme.colorScheme.secondary,
-        onClick = onOpenAi,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(prismBrush()),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.AutoAwesome,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "Ask LifeOS Intelligence",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    "“What did I spend this month?” · 100% on-device",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
 
 @Composable
 private fun SectionHeader(title: String, trailing: String?, onSeeAll: () -> Unit) {

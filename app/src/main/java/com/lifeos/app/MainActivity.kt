@@ -93,10 +93,12 @@ class MainActivity : ComponentActivity() {
                                 LifeOSAmbientBackground {
                                     if (initState == DatabaseInit.Ready) {
                                         OnboardingGate {
-                                            AppLockGate {
+                                            AppLockGate { isAppLockActive, onLockNow ->
                                                 LifeOSNavHost(
                                                     pendingShortcut = activeShortcut,
-                                                    onConsumeShortcut = { pendingShortcut.value = null }
+                                                    onConsumeShortcut = { pendingShortcut.value = null },
+                                                    isAppLockActive = isAppLockActive,
+                                                    onLockNow = onLockNow
                                                 )
                                             }
                                         }
@@ -168,7 +170,9 @@ private fun OnboardingGate(content: @Composable () -> Unit) {
  * file picker or permission dialog from locking the user out mid-flow.
  */
 @Composable
-private fun AppLockGate(content: @Composable () -> Unit) {
+private fun AppLockGate(
+    content: @Composable (isAppLockActive: Boolean, onLockNow: () -> Unit) -> Unit
+) {
     val locator = LocalServiceLocator.current
     // Fail-closed: the initial null means "lock state not yet known", so the
     // first frame renders the opaque gate instead of an unlocked preview. Only
@@ -200,15 +204,21 @@ private fun AppLockGate(content: @Composable () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-// Changing the lock configuration must require a fresh unlock.
+    // Changing the lock configuration must require a fresh unlock.
     androidx.compose.runtime.LaunchedEffect(lockType) { unlocked = false }
 
     val resolved = lockType
+    val isAppLockActive = resolved != null && resolved != AppLockType.NONE
+    val onLockNow: () -> Unit = {
+        if (isAppLockActive) {
+            unlocked = false
+        }
+    }
     when {
         // Unknown: keep the whole app covered until the real lock state resolves.
         resolved == null -> AppLockGatePlaceholder()
-        resolved == AppLockType.NONE -> content()
-        unlocked -> content()
+        resolved == AppLockType.NONE -> content(false, onLockNow)
+        unlocked -> content(true, onLockNow)
         else -> AppLockScreen(lockType = resolved, onUnlocked = { unlocked = true })
     }
 }

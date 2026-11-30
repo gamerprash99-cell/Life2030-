@@ -38,8 +38,8 @@ class BottomBarVisibilityTest {
     fun `hides for full-window redesign flows`() {
         assertFalse(shouldShowBottomBar(Screen.Capture.route, false))
         assertFalse(shouldShowBottomBar(Screen.AudioCapture.route, false))
+        assertFalse(shouldShowBottomBar(Screen.AudioTranscribe.route, false))
         assertFalse(shouldShowBottomBar(Screen.GlobalSearch.route, false))
-        assertFalse(shouldShowBottomBar(Screen.AiAssistant.route, false))
     }
 
     @Test
@@ -73,7 +73,7 @@ class BottomBarVisibilityTest {
     @Test
     fun `full-window editors own their bottom inset`() {
         assertTrue(ownsBottomInset(Screen.AudioCapture.route, composerOwnsWindow = false))
-        assertTrue(ownsBottomInset(Screen.AiAssistant.route, composerOwnsWindow = false))
+        assertTrue(ownsBottomInset(Screen.AudioTranscribe.route, composerOwnsWindow = false))
         assertTrue(ownsBottomInset(Screen.Capture.route, composerOwnsWindow = false))
         // Snap keeps the root insets so the compose step (no status padding of
         // its own) is not pushed under the status bar.
@@ -83,7 +83,7 @@ class BottomBarVisibilityTest {
     @Test
     fun `full-window editors own their top inset`() {
         assertTrue(ownsTopInset(Screen.AudioCapture.route))
-        assertTrue(ownsTopInset(Screen.AiAssistant.route))
+        assertTrue(ownsTopInset(Screen.AudioTranscribe.route))
         assertTrue(ownsTopInset(Screen.Capture.route))
         assertFalse(ownsTopInset(Screen.Snap.route))
         assertFalse(ownsTopInset(Screen.HabitEditor.route))

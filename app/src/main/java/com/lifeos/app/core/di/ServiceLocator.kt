@@ -15,7 +15,7 @@ import com.lifeos.app.data.repository.NoteRepository
 import com.lifeos.app.data.repository.HabitRepository
 import com.lifeos.app.data.repository.ReminderRepository
 import com.lifeos.app.data.repository.TaskRepository
-import com.lifeos.app.data.repository.OfflineOnlyWeatherSource
+import com.lifeos.app.data.repository.OpenMeteoWeatherSource
 import com.lifeos.app.data.repository.WeatherRepository
 import com.lifeos.app.data.repository.WeatherRepositoryImpl
 import com.lifeos.app.domain.usecase.BuildHabitTrend30DaysUseCase
@@ -126,12 +126,12 @@ class ServiceLocator private constructor(context: Context) {
     }
 
     /**
-     * Weather for diary entries. Backed by [OfflineOnlyWeatherSource] today:
-     * this build declares no INTERNET permission, so the repository reports an
-     * honest "unavailable" rather than a fabricated reading. Swapping in an
-     * approved source is a one-line change here.
+     * Real-time weather for Home and Diary entries backed by Open-Meteo's free,
+     * zero-API-key public forecast endpoint with 15-minute coordinate caching.
      */
-    val weatherRepository: WeatherRepository = WeatherRepositoryImpl(OfflineOnlyWeatherSource())
+    val weatherRepository: WeatherRepository by lazy {
+        WeatherRepositoryImpl(OpenMeteoWeatherSource())
+    }
 
     /**
      * Real device location for diary entries, via platform `LocationManager`

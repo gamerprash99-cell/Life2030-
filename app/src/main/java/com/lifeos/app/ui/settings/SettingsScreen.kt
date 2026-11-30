@@ -7,10 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -19,13 +17,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -57,7 +57,6 @@ import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
 import com.lifeos.app.core.reminders.ReminderScheduler
 import com.lifeos.app.core.util.AppLockType
-import com.lifeos.app.core.util.NotificationAccess
 import com.lifeos.app.core.util.NotificationHelper
 import com.lifeos.app.core.util.PermissionManager
 import com.lifeos.app.core.util.PermissionStatus
@@ -72,6 +71,7 @@ import com.lifeos.app.ui.components.LifeOSSecondaryButton
 import com.lifeos.app.ui.components.LifeOSSectionHeader
 import com.lifeos.app.ui.components.LifeOSTopBar
 import com.lifeos.app.ui.theme.LifeOSSpacing
+import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -87,7 +87,6 @@ class SettingsViewModel(
     val darkThemeEnabled = settingsStore.darkThemeEnabled
     val remindersEnabled = settingsStore.remindersEnabled
     val autoLockEnabled = settingsStore.autoLockEnabled
-    val autoCaptureExpenses = settingsStore.autoCaptureExpenses
     private val _status = MutableStateFlow<String?>(null)
     val status: StateFlow<String?> = _status
     private val _lastExportedFile = MutableStateFlow<File?>(null)
@@ -95,15 +94,6 @@ class SettingsViewModel(
 
     fun setDarkThemeEnabled(enabled: Boolean) = viewModelScope.launch { settingsStore.setDarkThemeEnabled(enabled) }
     fun setAutoLockEnabled(enabled: Boolean) = viewModelScope.launch { settingsStore.setAutoLockEnabled(enabled) }
-
-    /**
-     * Turning automatic capture on is only allowed once the system grant exists,
-     * so the switch cannot promise something that would silently not happen.
-     */
-    fun setAutoCaptureExpenses(enabled: Boolean) = viewModelScope.launch {
-        if (enabled && !NotificationAccess.isGranted(appContext)) return@launch
-        settingsStore.setAutoCaptureExpenses(enabled)
-    }
 
     /**
      * Persists the global reminder preference and makes it take effect:
@@ -118,11 +108,13 @@ class SettingsViewModel(
             reminderRepository.rebuildAllActive()
         }
     }
+
     fun exportBackup(directory: File) = viewModelScope.launch {
         runCatching { backupRepository.exportToFile(directory, BuildConfig.VERSION_NAME) }
             .onSuccess { _lastExportedFile.value = it; _status.value = "Backup exported successfully." }
             .onFailure { _status.value = "Export failed: ${it.message ?: "Unknown error"}" }
     }
+
     fun importBackup(file: File) = viewModelScope.launch {
         try {
             runCatching { backupRepository.importFromFile(file) }
@@ -135,7 +127,11 @@ class SettingsViewModel(
 }
 
 @Composable
-fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
+fun SettingsScreen(
+    onOpenAppLockSetup: () -> Unit,
+    onLockNow: () -> Unit = {},
+    onBack: () -> Unit = {}
+) {
     val locator = LocalServiceLocator.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -146,38 +142,23 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
     val darkTheme by vm.darkThemeEnabled.collectAsState(initial = false)
     val remindersEnabled by vm.remindersEnabled.collectAsState(initial = true)
     val autoLockEnabled by vm.autoLockEnabled.collectAsState(initial = true)
-    val autoCaptureExpenses by vm.autoCaptureExpenses.collectAsState(initial = false)
-    // Re-read on resume: the grant can be given or revoked in system Settings
-    // while this screen is in the background.
-    var notificationAccessGranted by remember { mutableStateOf(NotificationAccess.isGranted(context)) }
-    val captureLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(captureLifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                notificationAccessGranted = NotificationAccess.isGranted(context)
-            }
-        }
-        captureLifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { captureLifecycleOwner.lifecycle.removeObserver(observer) }
-    }
     val status by vm.status.collectAsState()
     val exported by vm.lastExportedFile.collectAsState()
+    val semantic = LocalLifeOSSemanticColors.current
 
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 runCatching {
                     val temp = File(context.cacheDir, "lifeos-restore.json")
-                    context.contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use(input::copyTo) } ?: error("Unable to read selected file")
+                    context.contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use(input::copyTo) }
+                        ?: error("Unable to read selected file")
                     vm.importBackup(temp)
                 }
             }
         }
     }
 
-    // The host LifeOSNavHost Scaffold already applied the status bar and bottom
-    // navigation insets; a nested `systemBars` request pushed the header down and
-    // the last row up by those insets twice.
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -189,7 +170,11 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            LifeOSTopBar("Settings & Security", "Preferences, authentication and local privacy", onBack = onBack)
+            LifeOSTopBar(
+                title = "Settings & Security",
+                subtitle = "App Lock, exact alarms, appearance and backups",
+                onBack = onBack
+            )
             Column(
                 Modifier.padding(horizontal = LifeOSSpacing.screenPadding),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -210,12 +195,12 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                "Zero cloud telemetry",
+                                "Private local vault",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                "Encrypted at rest. Every note, expense, and memory stays exclusively on your device.",
+                                "Your journal, habits, tasks and expenses are encrypted locally. Network access is used only for key-free live weather and Gemini voice transcription when you tap them.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -223,15 +208,64 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
                     }
                 }
 
-                LifeOSSectionHeader("Security")
-                SettingsRow(
-                    icon = Icons.Filled.Lock,
-                    accent = MaterialTheme.colorScheme.primary,
-                    title = "App Lock",
-                    subtitle = if (appLockType == AppLockType.PIN) "4-digit LifeOS PIN active" else "Off",
-                    testTag = "settings_app_lock_row",
+                LifeOSSectionHeader("Security & App Lock")
+                LifeOSCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_app_lock_row"),
+                    tint = if (appLockType == AppLockType.PIN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                     onClick = onOpenAppLockSetup
-                )
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SettingsIcon(
+                                icon = if (appLockType == AppLockType.PIN) Icons.Filled.Lock else Icons.Outlined.LockOpen,
+                                accent = if (appLockType == AppLockType.PIN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("App Lock", style = MaterialTheme.typography.titleMedium)
+                                    LifeOSPill(
+                                        text = if (appLockType == AppLockType.PIN) "Active" else "Off",
+                                        tint = if (appLockType == AppLockType.PIN) semantic.success else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    if (appLockType == AppLockType.PIN) {
+                                        "4-digit PIN protects LifeOS. Tap to change or disable."
+                                    } else {
+                                        "Set a 4-digit PIN to lock LifeOS from the top bar or in the background."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        if (appLockType == AppLockType.PIN) {
+                            LifeOSSecondaryButton(
+                                text = "Lock LifeOS now",
+                                icon = Icons.Filled.Lock,
+                                onClick = onLockNow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_lock_now_button")
+                            )
+                        }
+                    }
+                }
+
                 LifeOSCard(Modifier.fillMaxWidth()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -239,9 +273,9 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
                     ) {
                         SettingsIcon(Icons.Filled.Lock, MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Auto-lock", style = MaterialTheme.typography.titleMedium)
+                            Text("Auto-lock in background", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Require your PIN after LifeOS sits in the background.",
+                                "Require your PIN automatically after LifeOS sits in the background.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -265,7 +299,7 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Dark Appearance", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                if (darkTheme) "Obsidian Forest enabled" else "Warm Alabaster Day",
+                                if (darkTheme) "Warm Charcoal Folio enabled" else "Archival Cotton Paper (Light)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -278,17 +312,10 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
                     }
                 }
 
-                LifeOSSectionHeader("Notifications & Reminders")
+                LifeOSSectionHeader("On-Time Alarms & Reminders")
                 RemindersCard(enabled = remindersEnabled, onToggle = vm::setRemindersEnabled)
                 ExactAlarmsRemindersRow()
-                AutoCaptureCard(
-                    enabled = autoCaptureExpenses,
-                    accessGranted = notificationAccessGranted,
-                    onToggle = vm::setAutoCaptureExpenses,
-                    onGrantAccess = {
-                        runCatching { context.startActivity(NotificationAccess.appSettingsIntent(context)) }
-                    }
-                )
+                BatteryReliabilityRow()
 
                 LifeOSSectionHeader("Backup & Local Storage")
                 LifeOSCard(Modifier.fillMaxWidth()) {
@@ -362,7 +389,7 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
 
                 LifeOSSectionHeader("About")
                 Text(
-                    "LifeOS ${BuildConfig.VERSION_NAME} · Offline-first · Private by default",
+                    "LifeOS ${BuildConfig.VERSION_NAME} · Editorial Paper & Warm Ink · Private local vault",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 24.dp)
@@ -379,6 +406,8 @@ private fun SettingsRow(
     subtitle: String,
     onClick: (() -> Unit)? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
+    badge: String? = null,
+    badgeTint: Color = MaterialTheme.colorScheme.primary,
     testTag: String? = null
 ) {
     LifeOSCard(
@@ -392,8 +421,14 @@ private fun SettingsRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SettingsIcon(icon, accent)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    badge?.let { LifeOSPill(text = it, tint = badgeTint) }
+                }
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (onClick != null) {
@@ -424,7 +459,9 @@ private fun SettingsIcon(
 @Composable
 private fun RemindersCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rememberPermissionState(android.Manifest.permission.POST_NOTIFICATIONS) else null
+    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        rememberPermissionState(android.Manifest.permission.POST_NOTIFICATIONS)
+    } else null
 
     LifeOSCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -436,7 +473,7 @@ private fun RemindersCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
                         when {
                             !enabled -> "All reminders are silenced."
                             permission != null && !permission.isGranted -> "Reminders are on · notifications not allowed yet."
-                            else -> "Notifications are requested only when enabled."
+                            else -> "Active · fires via high-priority alarm clock."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -447,9 +484,6 @@ private fun RemindersCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
                     onCheckedChange = { checked ->
                         if (checked) {
                             if (permission != null && !permission.isGranted) {
-                                // A permanently-denied permission can no longer be
-                                // requested (the OS silently no-ops), so route the
-                                // user to system Settings instead of "asking" nothing.
                                 if (permission.status == PermissionStatus.PERMANENTLY_DENIED) permission.openSettings()
                                 else permission.request()
                             }
@@ -459,89 +493,20 @@ private fun RemindersCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
                     }
                 )
             }
-            // Schedule delivery is driven by the shared ReminderScheduler: exact
-            // (setExactAndAllowWhileIdle) when SCHEDULE_EXACT_ALARM is granted or
-            // not required, otherwise the permission-free inexact fallback.
         }
     }
 }
 
 /**
- * Settings → automatic expense capture.
- *
- * Two separate things are true here and the copy keeps them apart: the user has
- * *asked* for capture (the stored preference) and the system has *granted*
- * access. Only the combination produces expenses, so the card reports both and
- * only offers the grant request when it is actually missing.
- *
- * The explanation is deliberately specific — on-device, no bank connection, no
- * upload, high-confidence payments only, and it can be switched off — because
- * "read your notifications" deserves more than a switch and a shrug.
- */
-@Composable
-private fun AutoCaptureCard(
-    enabled: Boolean,
-    accessGranted: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onGrantAccess: () -> Unit
-) {
-    LifeOSCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingsIcon(Icons.Filled.NotificationsActive)
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("Automatic expense capture", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        when {
-                            enabled && accessGranted -> "On · reading payment notifications on this device."
-                            enabled -> "Waiting for notification access."
-                            accessGranted -> "Off · notification access is granted."
-                            else -> "Off · notification access not granted."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(checked = enabled && accessGranted, onCheckedChange = { checked ->
-                    if (checked && !accessGranted) onGrantAccess() else onToggle(checked)
-                })
-            }
-            Text(
-                "LifeOS reads payment notifications on this device and records the amount, merchant, " +
-                    "category, payment method and time. It is matched on-device, never uploaded, and LifeOS " +
-                    "is not connected to your bank. Only notifications it reads with high confidence are " +
-                    "recorded; anything ambiguous is left for you to add yourself. Notification text is " +
-                    "never stored.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (!accessGranted) {
-                androidx.compose.material3.TextButton(onClick = onGrantAccess, modifier = Modifier.fillMaxWidth()) {
-                    Text("Open notification access settings")
-                }
-            } else if (enabled) {
-                androidx.compose.material3.TextButton(onClick = { onToggle(false) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Turn off automatic capture")
-                }
-            }
-        }
-    }
-}
-
-/**
- * Settings → "Alarms & reminders": read-only status of LifeOS's
- * `SCHEDULE_EXACT_ALARM` special access. Tapping it deep-links the user to the
- * Android "Alarms & reminders" system page (API 31+); on older Android the
- * permission does not exist, so the row shows a static "not required" note and
- * is not tappable. There is deliberately no in-app fake switch — the grant can
- * only be toggled by the user inside the system page. The state is re-read
- * whenever the screen resumes so returning from system Settings immediately
- * reflects the current grant.
+ * Reports automatic exact-alarm readiness (`USE_EXACT_ALARM` on Android 13+,
+ * `SCHEDULE_EXACT_ALARM` on Android 12) so scheduled task and habit alarms
+ * fire on the exact minute without Doze delay.
  */
 @Composable
 private fun ExactAlarmsRemindersRow() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val semantic = LocalLifeOSSemanticColors.current
     var canScheduleExact by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context)) }
 
     DisposableEffect(lifecycleOwner) {
@@ -554,23 +519,64 @@ private fun ExactAlarmsRemindersRow() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val requiresPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val statusText = context.getString(
-        when {
-            !requiresPermission -> R.string.settings_alarms_reminders_not_required
-            canScheduleExact -> R.string.settings_alarms_reminders_allowed
-            else -> R.string.settings_alarms_reminders_not_allowed
-        }
-    )
+    val isAutoGrantedApi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val requiresManualGrant = Build.VERSION.SDK_INT == Build.VERSION_CODES.S || Build.VERSION.SDK_INT == Build.VERSION_CODES.S_V2
+
+    val statusText = when {
+        isAutoGrantedApi && canScheduleExact -> context.getString(R.string.settings_alarms_reminders_auto_granted)
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> context.getString(R.string.settings_alarms_reminders_not_required)
+        canScheduleExact -> context.getString(R.string.settings_alarms_reminders_allowed)
+        else -> context.getString(R.string.settings_alarms_reminders_not_allowed)
+    }
 
     SettingsRow(
-        icon = Icons.Filled.Alarm,
+        icon = if (canScheduleExact) Icons.Filled.CheckCircle else Icons.Filled.Alarm,
+        accent = if (canScheduleExact) semantic.success else MaterialTheme.colorScheme.secondary,
         title = context.getString(R.string.settings_alarms_reminders_title),
         subtitle = "${context.getString(R.string.settings_alarms_reminders_subtitle)}\n$statusText",
-        onClick = if (requiresPermission) {
+        badge = if (canScheduleExact) "On time" else "Action needed",
+        badgeTint = if (canScheduleExact) semantic.success else semantic.warning,
+        onClick = if (requiresManualGrant || !canScheduleExact) {
             { PermissionManager.openExactAlarmSettings(context) }
         } else {
             null
+        },
+        testTag = "settings_exact_alarms_row"
+    )
+}
+
+/**
+ * Surfaces Android's battery optimization state so OEM power savers never delay
+ * scheduled LifeOS alarms in the background.
+ */
+@Composable
+private fun BatteryReliabilityRow() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val semantic = LocalLifeOSSemanticColors.current
+    var unrestricted by remember { mutableStateOf(PermissionManager.isIgnoringBatteryOptimizations(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                unrestricted = PermissionManager.isIgnoringBatteryOptimizations(context)
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    SettingsRow(
+        icon = Icons.Filled.BatteryChargingFull,
+        accent = if (unrestricted) semantic.success else MaterialTheme.colorScheme.tertiary,
+        title = context.getString(R.string.settings_battery_reliability_title),
+        subtitle = context.getString(
+            if (unrestricted) R.string.settings_battery_reliability_unrestricted
+            else R.string.settings_battery_reliability_optimized
+        ),
+        badge = if (unrestricted) "Unrestricted" else "Recommended",
+        badgeTint = if (unrestricted) semantic.success else MaterialTheme.colorScheme.tertiary,
+        onClick = { PermissionManager.openBatteryOptimizationSettings(context) },
+        testTag = "settings_battery_reliability_row"
     )
 }

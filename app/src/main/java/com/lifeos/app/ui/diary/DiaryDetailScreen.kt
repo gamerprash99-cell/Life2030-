@@ -30,8 +30,11 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Star
@@ -73,10 +76,13 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
+import androidx.compose.ui.platform.testTag
 import com.lifeos.app.core.media.DiaryAudioPlayer
 import com.lifeos.app.core.media.DiaryAudioRecorder
 import com.lifeos.app.core.media.DevicePhotoImporter
+import com.lifeos.app.core.media.PlaybackState
 import com.lifeos.app.core.media.RecordingState
+import com.lifeos.app.core.media.formatAudioDuration
 import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.data.db.entities.DiaryEntity
 import com.lifeos.app.data.repository.DiaryRepository
@@ -202,7 +208,16 @@ fun DiaryDetailScreen(entryId: String, onBack: () -> Unit) {
                 }
 
                 Spacer(Modifier.height(16.dp))
-                DiaryPanel(Modifier.padding(horizontal = LifeOSSpacing.screenPadding), cornerRadius = 10) {
+                DiaryPanel(Modifier.padding(horizontal = LifeOSSpacing.screenPadding), cornerRadius = 12) {
+                    current.title?.takeIf { it.isNotBlank() }?.let { heading ->
+                        Text(
+                            text = heading,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = DiaryHandwriting),
+                            fontWeight = FontWeight.Bold,
+                            color = DiaryInkViolet
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     Text(current.content, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 30.sp, fontFamily = DiaryHandwriting), color = DiaryInkViolet)
                     if (photos.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
@@ -213,21 +228,30 @@ fun DiaryDetailScreen(entryId: String, onBack: () -> Unit) {
                     }
                 }
 
-                if (place != null || weather !is DiaryWeather.Unavailable) {
+                if (voiceNote != null) {
                     Spacer(Modifier.height(14.dp))
-                    DiaryPanel(Modifier.padding(horizontal = LifeOSSpacing.screenPadding), cornerRadius = 10) {
+                    DetailVoiceMemoCard(
+                        voiceNote = voiceNote,
+                        playback = playback,
+                        onTogglePlayback = { player.toggle(voiceNote.filePath) }
+                    )
+                }
+
+                if (place != null || weather is DiaryWeather.Available) {
+                    Spacer(Modifier.height(14.dp))
+                    DiaryPanel(Modifier.padding(horizontal = LifeOSSpacing.screenPadding), cornerRadius = 12) {
                         if (place != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.LocationOn, contentDescription = null, tint = DiaryActionViolet, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.size(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(place.placeName.takeIf { it.isNotBlank() } ?: "Saved location", fontWeight = FontWeight.SemiBold, color = DiaryInkViolet)
-                                    Text("Current location", style = MaterialTheme.typography.labelSmall, color = DiaryInkSoft)
+                                    Text("Recorded place", style = MaterialTheme.typography.labelSmall, color = DiaryInkSoft)
                                 }
                             }
-                            if (weather !is DiaryWeather.Unavailable) Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(10.dp))
                         }
-                        if (weather !is DiaryWeather.Unavailable) DiaryWeatherRow(weather)
+                        DiaryWeatherRow(weather)
                     }
                 }
 
@@ -296,6 +320,69 @@ private fun DetailPhotoRow(photos: List<DiaryAttachment.Photo>, onAddMore: () ->
 private fun DetailAddPhotoTile(onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, DiaryActionViolet.copy(alpha = 0.3f), RoundedCornerShape(16.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Text("+ Add photos", color = DiaryActionViolet, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun DetailVoiceMemoCard(
+    voiceNote: DiaryAttachment.VoiceNote,
+    playback: PlaybackState,
+    onTogglePlayback: () -> Unit
+) {
+    val exists = remember(voiceNote.filePath) { File(voiceNote.filePath).exists() }
+    val isPlaying = playback is PlaybackState.Playing
+    DiaryPanel(Modifier.padding(horizontal = LifeOSSpacing.screenPadding), cornerRadius = 12) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(if (exists) DiaryInkViolet else DiaryLavender)
+                    .clickable(enabled = exists, onClick = onTogglePlayback)
+                    .testTag("diary_detail_voice_play"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause voice memo" else "Play voice memo",
+                    tint = if (exists) Color.White else DiaryInkSoft,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.GraphicEq,
+                        contentDescription = null,
+                        tint = DiaryActionViolet,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Voice memo · ${formatAudioDuration(voiceNote.durationMillis)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DiaryInkViolet
+                    )
+                }
+                Text(
+                    text = when {
+                        !exists || playback is PlaybackState.MissingFile -> "Audio file unavailable"
+                        playback is PlaybackState.Failed -> "Playback failed"
+                        isPlaying -> "Playing on device"
+                        else -> "Tap play to listen"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DiaryInkSoft
+                )
+            }
+        }
     }
 }
 

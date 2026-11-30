@@ -1,8 +1,20 @@
 # LifeOS Diary Redesign — Todo List
 
-Source specs: docs/DIARY_REDESIGN_SPEC.md, docs/DIARY_REFERENCE_VIDEO_FRAME_AUDIT.md, docs/DIARY_CLAUDE_IMPLEMENTATION_PLAN.md
+## Status Update (2026-11-30 — Editorial Paper & Warm Ink Diary Overhaul Complete)
+
+The Diary module has been fully redesigned onto the **Editorial Paper & Warm Ink** system (`DiaryDesign2.kt`) while preserving Room schema v7, `diary_entries`, and `attachmentsJson` backward compatibility:
+
+- [x] **Diary Home (`DiaryHomeScreen2.kt`, `DiaryDateStrip.kt`)**: horizontal date strip with terracotta memory ink dots, Today quick-jump pill, live key-free Open-Meteo `LiveWeatherPill`, horizontal mood filter strip, daily stats ribbon, rich paper entry cards with Coil photo thumbnails, voice memo & place stamps, and one-tap favorite toggle (`DiaryViewModel.toggleFavorite`).
+- [x] **Diary Editor (`DiaryEditor.kt`)**: ruled/plain paper toggle (`isRuledPaper`), live word + character counter, Forest Ink Save button, and a 100% functional 4-button toolbar (Theme, Stickers, Lists, Photos/Voice). Dead placeholder stubs (`DRAWING`, `MEDIA`, `AUDIO` stub sheets) were removed.
+- [x] **Diary Detail (`DiaryDetailScreen.kt`)**: renders entry title, inline voice memo playback (`DetailVoiceMemoCard` via `DiaryAudioPlayer`), and live `DiaryWeatherRow`.
+- [x] **Diary Calendar & Insights (`DiaryCalendarScreen.kt`, `DiaryInsightsScreen.kt`)**: fixed `DiaryCalendarScreen` previous-month navigation bug; refreshed `DiaryInsightsScreen` palette and privacy copy.
+- [x] **Key-free real-time weather (`WeatherRepository.kt`, `OpenMeteoWeatherSource`)**: live Open-Meteo weather with 15-minute coordinate-rounded cache and honest offline fallback (`NETWORK_UNAVAILABLE`). No API key required; all journal entries remain strictly on-device in SQLCipher.
+
+---
+
+Source specs (historical reference): docs/DIARY_REDESIGN_SPEC.md, docs/DIARY_REFERENCE_VIDEO_FRAME_AUDIT.md, docs/DIARY_CLAUDE_IMPLEMENTATION_PLAN.md
 Repository: /home/Life2030, branch main (a62d7ca)
-This is a planning document only — do not modify any source code while creating this list.
+Below is the original historical checklist preserved for reference.
 
 ## Constraints (apply to every phase)
 

@@ -104,6 +104,35 @@ object PermissionManager {
         }
         openAppSettings(context)
     }
+
+    /**
+     * Returns true when the OS is not restricting LifeOS in the background
+     * (unrestricted battery), helping alarms fire strictly on time even on
+     * aggressive OEM builds.
+     */
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        val powerManager = context.getSystemService(android.os.PowerManager::class.java)
+            ?: return true
+        return runCatching { powerManager.isIgnoringBatteryOptimizations(context.packageName) }
+            .getOrDefault(false)
+    }
+
+    /**
+     * Opens Android's battery optimization settings screen so the user can set
+     * LifeOS to Unrestricted if their device vendor aggressively delays alarms.
+     */
+    fun openBatteryOptimizationSettings(context: Context) {
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            return
+        } catch (_: Exception) {
+            // Fall back to app details on OEM builds without this settings action.
+        }
+        openAppSettings(context)
+    }
 }
 
 /** The three states the UI actually needs to render distinctly. */

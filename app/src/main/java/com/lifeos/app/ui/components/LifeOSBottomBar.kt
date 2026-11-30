@@ -97,9 +97,10 @@ fun LifeOSBottomBar(navController: NavHostController) {
                     .fillMaxWidth()
                     .liquidGlass(
                         shape = dockShape,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                        elevation = 14.dp
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        elevation = 10.dp
                     )
+                    .border(1.dp, LocalLifeOSSemanticColors.current.border, dockShape)
                     .padding(horizontal = 8.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -148,7 +149,7 @@ private fun BottomNavEntry(
         label = "bottomNavColor"
     )
     val pillBg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else Color.Transparent,
         animationSpec = spring(stiffness = 500f),
         label = "bottomNavBg"
     )
@@ -166,6 +167,10 @@ private fun BottomNavEntry(
             .scale(pressedScale)
             .clip(entryShape)
             .background(if (pressed && !selected) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else pillBg)
+            .then(
+                if (selected) Modifier.border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), entryShape)
+                else Modifier
+            )
             .semantics {
                 this.role = Role.Tab
                 this.selected = selected
@@ -184,7 +189,7 @@ private fun BottomNavEntry(
             if (selected) item.selectedIcon else item.unselectedIcon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(21.dp)
         )
         Text(
             item.label,
@@ -220,11 +225,11 @@ private fun CaptureCenterButton(onClick: () -> Unit, modifier: Modifier = Modifi
                     shape = CircleShape,
                     clip = false,
                     ambientColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = 0.16f),
-                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+                    spotColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.32f)
                 )
                 .clip(CircleShape)
-                .background(prismBrush())
-                .border(1.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                .background(MaterialTheme.colorScheme.secondary)
+                .border(1.5.dp, Color.White.copy(alpha = 0.30f), CircleShape)
                 .semantics {
                     role = Role.Button
                     contentDescription = "Open capture"

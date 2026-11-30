@@ -771,9 +771,9 @@ private fun LocationOfferButton(
 /**
  * Weather row.
  *
- * Renders a real reading only when one exists. In a stock offline-first build
- * there is no permitted weather source, so this shows an honest unavailable
- * state — it never invents a temperature, an icon or a condition.
+ * Renders a real live Open-Meteo reading (temperature + condition) when one
+ * exists, or an honest unavailable state when offline or missing location.
+ * Never fabricates temperatures or conditions.
  */
 @Composable
 fun DiaryWeatherRow(
@@ -783,22 +783,29 @@ fun DiaryWeatherRow(
     val (label, tint) = when (weather) {
         is DiaryWeather.Available -> {
             val rounded = Math.round(weather.temperatureCelsius)
-            "${rounded}°C · ${weather.condition}" to MaterialTheme.colorScheme.tertiary
+            "${rounded}°C · ${weather.condition}" to DiaryActionViolet
         }
         is DiaryWeather.Unavailable -> when (weather.reason) {
             DiaryWeather.UnavailableReason.NO_LOCATION ->
-                "Add a location to show weather" to MaterialTheme.colorScheme.onSurfaceVariant
+                "Add a location to attach live weather" to DiaryInkSoft
             DiaryWeather.UnavailableReason.PERMISSION_DENIED ->
-                "Location permission needed for weather" to MaterialTheme.colorScheme.onSurfaceVariant
+                "Location permission needed for weather" to DiaryInkSoft
             DiaryWeather.UnavailableReason.PERMISSION_PERMANENTLY_DENIED ->
-                "Enable location in Settings for weather" to MaterialTheme.colorScheme.onSurfaceVariant
+                "Enable location in Settings for weather" to DiaryInkSoft
             DiaryWeather.UnavailableReason.LOCATION_UNAVAILABLE ->
-                "Weather unavailable — no location fix" to MaterialTheme.colorScheme.onSurfaceVariant
+                "Weather unavailable — no location fix" to DiaryInkSoft
+            DiaryWeather.UnavailableReason.NETWORK_UNAVAILABLE ->
+                "Weather offline — check connection" to DiaryInkSoft
             DiaryWeather.UnavailableReason.NO_SOURCE_OFFLINE_ONLY ->
-                "Weather unavailable — LifeOS works offline" to MaterialTheme.colorScheme.onSurfaceVariant
+                "Weather unavailable — offline mode" to DiaryInkSoft
         }
     }
     val iconTint by animateColorAsState(tint, label = "weatherTint")
+    val icon = if (weather is DiaryWeather.Available) {
+        com.lifeos.app.ui.components.weatherIconForCondition(weather.condition)
+    } else {
+        Icons.Filled.WbSunny
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -806,14 +813,15 @@ fun DiaryWeatherRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
-            Icons.Filled.WbSunny,
+            icon,
             contentDescription = null,
-            tint = iconTint.copy(alpha = if (weather is DiaryWeather.Available) 1f else 0.45f),
+            tint = iconTint.copy(alpha = if (weather is DiaryWeather.Available) 1f else 0.5f),
             modifier = Modifier.size(18.dp)
         )
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (weather is DiaryWeather.Available) FontWeight.SemiBold else FontWeight.Normal,
             color = iconTint
         )
     }

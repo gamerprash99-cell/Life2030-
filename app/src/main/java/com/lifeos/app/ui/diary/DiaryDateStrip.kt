@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -126,29 +127,41 @@ private fun DiaryDateCell(
 ) {
     val date = remember(epochDay) { DateTimeUtils.epochDayToLocalDate(epochDay) }
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.04f else 1f,
+        targetValue = if (isSelected) 1.05f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "diaryDateCellScale"
     )
     val fill by animateColorAsState(
-        targetValue = if (isSelected) com.lifeos.app.ui.theme.DiaryLavender else Color.Transparent,
+        targetValue = when {
+            isSelected -> com.lifeos.app.ui.theme.DiaryInkViolet
+            isToday -> com.lifeos.app.ui.theme.DiaryPaperCard
+            else -> Color.Transparent
+        },
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "diaryDateCellFill"
     )
     val numeralColor by animateColorAsState(
         targetValue = when {
-            isSelected -> com.lifeos.app.ui.theme.DiaryActionViolet
-            isToday -> com.lifeos.app.ui.theme.DiaryInkViolet.copy(alpha = 0.66f)
-            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+            isSelected -> Color.White
+            isToday -> com.lifeos.app.ui.theme.DiaryInkViolet
+            else -> com.lifeos.app.ui.theme.DiaryInkViolet.copy(alpha = 0.72f)
         },
         label = "diaryDateCellNumeral"
+    )
+    val dayLabelColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> Color.White.copy(alpha = 0.78f)
+            isToday -> com.lifeos.app.ui.theme.DiaryActionViolet
+            else -> com.lifeos.app.ui.theme.DiaryInkSoft
+        },
+        label = "diaryDateCellLabel"
     )
 
     Box(
         modifier = modifier
             .width(cellWidth)
             .heightIn(min = 72.dp)
-            .clip(CircleShape)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
                 this.selected = isSelected
@@ -163,24 +176,40 @@ private fun DiaryDateCell(
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 5.dp, vertical = 4.dp)
-                .clip(CircleShape)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                 .background(fill)
-                .padding(horizontal = 11.dp, vertical = 7.dp),
+                .then(
+                    if (isToday && !isSelected) {
+                        Modifier.border(
+                            1.dp,
+                            com.lifeos.app.ui.theme.DiaryActionViolet.copy(alpha = 0.45f),
+                            androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                        )
+                    } else if (!isSelected) {
+                        Modifier.border(
+                            1.dp,
+                            com.lifeos.app.ui.theme.DiaryHairline.copy(alpha = 0.45f),
+                            androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 DateTimeUtils.shortDayName(date).uppercase().take(3),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isSelected) com.lifeos.app.ui.theme.DiaryInkViolet.copy(alpha = 0.72f)
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                color = dayLabelColor,
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
             Text(
                 date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
                 color = numeralColor,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -188,11 +217,14 @@ private fun DiaryDateCell(
             )
             Box(
                 Modifier
-                    .padding(top = 3.dp)
-                    .size(3.dp)
+                    .padding(top = 4.dp)
+                    .size(5.dp)
                     .alpha(if (hasMemories) 1f else 0f)
                     .clip(CircleShape)
-                    .background(if (isSelected) com.lifeos.app.ui.theme.DiaryActionViolet else com.lifeos.app.ui.theme.DiaryInkViolet.copy(alpha = 0.38f))
+                    .background(
+                        if (isSelected) com.lifeos.app.ui.theme.DiaryActionViolet
+                        else com.lifeos.app.ui.theme.DiaryActionViolet.copy(alpha = 0.85f)
+                    )
             )
         }
     }

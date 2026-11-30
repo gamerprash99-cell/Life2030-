@@ -193,3 +193,14 @@ New shared presentation code includes ui/components/LifeOSTopBar.kt; the updated
 - `MainActivity.kt` — onboarding startup gating.
 - `core/util/SettingsStore.kt` — local profile-photo URI preference.
 - `ui/capture/AudioCaptureScreen.kt` and `CaptureMediaPreview.kt` — audio lifecycle fixes.
+
+## 2026-11-30 additions & updates (Editorial Paper & Warm Ink Redesign)
+- `ui/theme/Color.kt`, `Theme.kt`, `DiaryDesign2.kt` — Editorial Paper & Warm Ink light/dark design tokens across the full app and Diary.
+- `ui/components/LiquidGlass.kt`, `LifeOSBottomBar.kt`, `LifeOSKitExtras.kt` — paper-and-ink elevation cards, hairline rules, subtle paper-grain ambient background, terracotta active-tab indicator.
+- `ui/components/LiveWeatherBanner.kt` — shared `LiveWeatherPill` + dynamic weather condition icons used on Home and Diary.
+- `data/repository/WeatherRepository.kt` & `domain/model/DiaryWeather.kt` — key-free `OpenMeteoWeatherSource` (15-min coordinate-rounded cache, WMO code mapping, `NETWORK_UNAVAILABLE` offline state).
+- `ui/diary/DiaryHomeScreen2.kt`, `DiaryDateStrip.kt`, `DiaryEditor.kt`, `DiaryDetailScreen.kt`, `DiaryCalendarScreen.kt`, `DiaryInsightsScreen.kt`, `DiaryViewModel.kt`, `DiaryComponents.kt` — full Diary UI & feature overhaul (memory ink dots, Today jump, mood filters, inline Coil photo thumbnails, one-tap favorites, ruled/plain paper toggle, word+char counter, zero dead stubs, inline Detail voice memo player, Calendar prev-month fix).
+- `ui/home/HomeScreen.kt`, `ui/life/LifeTimelineScreen.kt`, `ui/settings/SettingsScreen.kt`, `MainActivity.kt` — Top-bar App Lock button, upgraded Settings App Lock status + instant lock, Background Battery Reliability row, removed Home `AiNudge` and Settings `AutoCaptureCard`.
+- `app/src/main/AndroidManifest.xml` & `core/util/PermissionManager.kt` — added `USE_EXACT_ALARM` alongside `SCHEDULE_EXACT_ALARM`, battery-optimization helpers, and removed `TransactionCaptureService` + `BIND_NOTIFICATION_LISTENER_SERVICE`.
+- `ui/navigation/Screen.kt`, `LifeOSNavHost.kt`, `BottomBarVisibility.kt` — removed `Screen.AiAssistant`; retained `Screen.AudioTranscribe`, `Screen.AudioCapture`, `Screen.AudioPlayer`, and `Screen.Expenses`.
+- `app/src/test/java/com/lifeos/app/data/repository/OpenMeteoWeatherTest.kt` — unit tests for Open-Meteo parser, cache, WMO codes, and offline fallback.

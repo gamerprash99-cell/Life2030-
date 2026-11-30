@@ -133,4 +133,8 @@ class DiaryViewModel(
         viewModelScope.launch { diaryRepository.delete(id) }
     }
 
+    fun toggleFavorite(entryId: String) {
+        viewModelScope.launch { diaryRepository.toggleFavorite(entryId) }
+    }
+
 }

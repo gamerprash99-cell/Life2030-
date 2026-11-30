@@ -2,8 +2,16 @@
 
 > **App name:** LifeOS · **Platform:** Android (native)
 > **Application ID:** `com.lifeos.app`
-> **Doc status:** v1.0 — baseline for the full-app redesign
-> **Source spec:** `life os .txt` (Master Product Specification, 62 sections)
+> **Doc status:** v2.0 — Updated 2026-11-30 (Editorial Paper & Warm Ink redesign)
+>
+> **Current Product Updates (2026-11-30):**
+> - **Design System:** Full-app and Diary redesign in **Editorial Paper & Warm Ink** (archival cotton paper light mode + warm charcoal folio dark mode).
+> - **Navigation:** 5-slot floating folio bar (**Home · Expenses · + Capture · Habits · Life**). Notes and AI Assistant chat (`Screen.AiAssistant`) are retired.
+> - **Diary:** Overhauled with interactive date strip, Today quick-jump, live key-free Open-Meteo weather pill, mood filter strip, rich entry cards (photo thumbnails, voice memo badge, place stamp, one-tap favorite toggle), ruled/plain paper editor with word+character counter, inline voice playback in Detail view, fixed Calendar navigation, and local-only Insights.
+> - **App Lock:** Dedicated 48dp Top-bar Lock/LockOpen button on Home and Timeline plus upgraded Settings App Lock card ("Lock LifeOS now").
+> - **AI & Voice:** AI Assistant chat removed; **Gemini AI Audio Transcription** (`gemini-3.5-transcribe` via Firebase AI Logic + App Check) and **Google AI Voice** (`LifeVoiceInputController`) are explicitly **retained**.
+> - **Expenses:** Manual expense tracking retained as a permanent root tab; **Automatic Expense Capture** (notification listener) removed from Settings and Manifest.
+> - **Alarms & Weather:** `USE_EXACT_ALARM` (auto-granted on Android 13+) + `setAlarmClock` + Background Battery Reliability guidance ensure zero-delay reminders; live key-free **Open-Meteo** weather is surfaced on Home and Diary.
 
 ---
 
