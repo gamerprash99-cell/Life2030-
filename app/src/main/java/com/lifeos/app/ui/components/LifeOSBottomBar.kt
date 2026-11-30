@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
@@ -29,6 +27,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -49,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,9 +56,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.lifeos.app.ui.navigation.ROOT_TABS_GRAPH
 import com.lifeos.app.ui.navigation.Screen
 import com.lifeos.app.ui.navigation.switchTab
-import com.lifeos.app.ui.theme.LifeOSElevation
-import com.lifeos.app.ui.theme.LifeOSRadius
-import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 
 data class BottomNavItem(
     val screen: Screen,
@@ -76,33 +71,36 @@ internal val bottomNavItems = listOf(
     BottomNavItem(Screen.Life, "Life", Icons.Filled.Timeline, Icons.Outlined.Timeline)
 )
 
+/**
+ * Crisp, full-width native docked tab bar with a subtle hairline top divider,
+ * clean icon+label spacing, and a balanced center Capture button.
+ */
 @Composable
 fun LifeOSBottomBar(navController: NavHostController) {
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val isOnTab = destination?.hierarchy?.any { it.route == ROOT_TABS_GRAPH } == true
-
-    val dockShape = RoundedCornerShape(LifeOSRadius.xlarge)
     val centerAfterIndex = bottomNavItems.size / 2 - 1
 
-    Surface(color = Color.Transparent) {
-        Box(
-            Modifier
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
             Row(
-                Modifier
+                modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(
-                        shape = dockShape,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        elevation = 10.dp
-                    )
-                    .border(1.dp, LocalLifeOSSemanticColors.current.border, dockShape)
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 bottomNavItems.forEachIndexed { index, item ->
@@ -144,14 +142,9 @@ private fun BottomNavEntry(
     modifier: Modifier = Modifier
 ) {
     val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = spring(stiffness = 500f),
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = spring(stiffness = 600f),
         label = "bottomNavColor"
-    )
-    val pillBg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else Color.Transparent,
-        animationSpec = spring(stiffness = 500f),
-        label = "bottomNavBg"
     )
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -160,17 +153,10 @@ private fun BottomNavEntry(
         animationSpec = spring(stiffness = 900f),
         label = "bottomNavPress"
     )
-    val entryShape = RoundedCornerShape(LifeOSRadius.large)
 
     Column(
         modifier = modifier
             .scale(pressedScale)
-            .clip(entryShape)
-            .background(if (pressed && !selected) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else pillBg)
-            .then(
-                if (selected) Modifier.border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), entryShape)
-                else Modifier
-            )
             .semantics {
                 this.role = Role.Tab
                 this.selected = selected
@@ -180,20 +166,22 @@ private fun BottomNavEntry(
                 indication = null,
                 onClick = onClick
             )
-            .defaultMinSize(minHeight = 54.dp)
-            .padding(horizontal = 4.dp, vertical = 7.dp),
+            .defaultMinSize(minHeight = 50.dp)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Icon(
-            if (selected) item.selectedIcon else item.unselectedIcon,
+            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(21.dp)
+            modifier = Modifier.size(22.dp)
         )
         Text(
-            item.label,
-            style = MaterialTheme.typography.labelSmall,
+            text = item.label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+            ),
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -213,23 +201,15 @@ private fun CaptureCenterButton(onClick: () -> Unit, modifier: Modifier = Modifi
         label = "captureCenterPress"
     )
     Box(
-        modifier = modifier.defaultMinSize(minHeight = 54.dp),
+        modifier = modifier.defaultMinSize(minHeight = 50.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier
-                .size(50.dp)
+            modifier = Modifier
+                .size(44.dp)
                 .scale(pressedScale)
-                .shadow(
-                    elevation = LifeOSElevation.floating,
-                    shape = CircleShape,
-                    clip = false,
-                    ambientColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = 0.16f),
-                    spotColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.32f)
-                )
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondary)
-                .border(1.5.dp, Color.White.copy(alpha = 0.30f), CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
                 .semantics {
                     role = Role.Button
                     contentDescription = "Open capture"
@@ -238,10 +218,10 @@ private fun CaptureCenterButton(onClick: () -> Unit, modifier: Modifier = Modifi
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Filled.Add,
+                imageVector = Icons.Filled.Add,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(24.dp)
             )
         }
     }

@@ -4,21 +4,30 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -29,6 +38,7 @@ import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,10 +51,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -63,13 +77,15 @@ import com.lifeos.app.core.util.PermissionStatus
 import com.lifeos.app.core.util.SettingsStore
 import com.lifeos.app.core.util.rememberPermissionState
 import com.lifeos.app.data.repository.BackupRepository
-import com.lifeos.app.ui.components.LifeOSCard
-import com.lifeos.app.ui.components.LifeOSIconBadge
+import com.lifeos.app.ui.components.GroupedActionRow
+import com.lifeos.app.ui.components.GroupedCard
+import com.lifeos.app.ui.components.GroupedInsetDivider
+import com.lifeos.app.ui.components.GroupedSectionHeader
 import com.lifeos.app.ui.components.LifeOSPill
 import com.lifeos.app.ui.components.LifeOSPrimaryButton
 import com.lifeos.app.ui.components.LifeOSSecondaryButton
-import com.lifeos.app.ui.components.LifeOSSectionHeader
 import com.lifeos.app.ui.components.LifeOSTopBar
+import com.lifeos.app.ui.theme.AppThemePalette
 import com.lifeos.app.ui.theme.LifeOSSpacing
 import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,6 +101,7 @@ class SettingsViewModel(
 ) : ViewModel() {
     val appLockType = settingsStore.appLockType
     val darkThemeEnabled = settingsStore.darkThemeEnabled
+    val appThemePalette = settingsStore.appThemePalette
     val remindersEnabled = settingsStore.remindersEnabled
     val autoLockEnabled = settingsStore.autoLockEnabled
     private val _status = MutableStateFlow<String?>(null)
@@ -93,13 +110,9 @@ class SettingsViewModel(
     val lastExportedFile: StateFlow<File?> = _lastExportedFile
 
     fun setDarkThemeEnabled(enabled: Boolean) = viewModelScope.launch { settingsStore.setDarkThemeEnabled(enabled) }
+    fun setAppThemePalette(palette: AppThemePalette) = viewModelScope.launch { settingsStore.setAppThemePalette(palette.name) }
     fun setAutoLockEnabled(enabled: Boolean) = viewModelScope.launch { settingsStore.setAutoLockEnabled(enabled) }
 
-    /**
-     * Persists the global reminder preference and makes it take effect:
-     * turning reminders OFF cancels every armed exact alarm, turning them ON
-     * re-arms every still-future task/habit reminder.
-     */
     fun setRemindersEnabled(enabled: Boolean) = viewModelScope.launch {
         settingsStore.setRemindersEnabled(enabled)
         ReminderScheduler.setRemindersEnabled(appContext, enabled)
@@ -140,6 +153,8 @@ fun SettingsScreen(
     })
     val appLockType by vm.appLockType.collectAsState(initial = AppLockType.NONE)
     val darkTheme by vm.darkThemeEnabled.collectAsState(initial = false)
+    val paletteKey by vm.appThemePalette.collectAsState(initial = AppThemePalette.SLATE_COBALT.name)
+    val activePalette = remember(paletteKey) { AppThemePalette.fromKey(paletteKey) }
     val remindersEnabled by vm.remindersEnabled.collectAsState(initial = true)
     val autoLockEnabled by vm.autoLockEnabled.collectAsState(initial = true)
     val status by vm.status.collectAsState()
@@ -168,188 +183,205 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             LifeOSTopBar(
-                title = "Settings & Security",
-                subtitle = "App Lock, exact alarms, appearance and backups",
+                title = "Settings",
+                subtitle = "Appearance, security, alarms & backup",
                 onBack = onBack
             )
+
             Column(
                 Modifier.padding(horizontal = LifeOSSpacing.screenPadding),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                LifeOSCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    tint = MaterialTheme.colorScheme.primary
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                // ── APPEARANCE & LIVE THEME SWITCHER ──────────────────────────
+                GroupedSectionHeader("Appearance")
+                GroupedCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        LifeOSIconBadge(
-                            icon = Icons.Filled.PrivacyTip,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            size = 46.dp
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                "Private local vault",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                "Your journal, habits, tasks and expenses are encrypted locally. Network access is used only for key-free live weather and Gemini voice transcription when you tap them.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                LifeOSSectionHeader("Security & App Lock")
-                LifeOSCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("settings_app_lock_row"),
-                    tint = if (appLockType == AppLockType.PIN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                    onClick = onOpenAppLockSetup
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            SettingsIcon(
-                                icon = if (appLockType == AppLockType.PIN) Icons.Filled.Lock else Icons.Outlined.LockOpen,
-                                accent = if (appLockType == AppLockType.PIN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-                            )
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text("App Lock", style = MaterialTheme.typography.titleMedium)
-                                    LifeOSPill(
-                                        text = if (appLockType == AppLockType.PIN) "Active" else "Off",
-                                        tint = if (appLockType == AppLockType.PIN) semantic.success else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Text(
-                                    if (appLockType == AppLockType.PIN) {
-                                        "4-digit PIN protects LifeOS. Tap to change or disable."
-                                    } else {
-                                        "Set a 4-digit PIN to lock LifeOS from the top bar or in the background."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        if (appLockType == AppLockType.PIN) {
-                            LifeOSSecondaryButton(
-                                text = "Lock LifeOS now",
-                                icon = Icons.Filled.Lock,
-                                onClick = onLockNow,
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("settings_lock_now_button")
-                            )
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.Palette,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Color Theme",
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    "${activePalette.label} · ${activePalette.subtitle}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                    }
-                }
 
-                LifeOSCard(Modifier.fillMaxWidth()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        SettingsIcon(Icons.Filled.Lock, MaterialTheme.colorScheme.primary)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Auto-lock in background", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Require your PIN automatically after LifeOS sits in the background.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = autoLockEnabled,
-                            onCheckedChange = vm::setAutoLockEnabled,
-                            enabled = appLockType == AppLockType.PIN,
-                            modifier = Modifier.testTag("settings_auto_lock_switch")
+                        ColorPaletteGrid(
+                            selected = activePalette,
+                            onSelect = vm::setAppThemePalette
                         )
                     }
-                }
 
-                LifeOSSectionHeader("Appearance")
-                LifeOSCard(Modifier.fillMaxWidth()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        SettingsIcon(Icons.Filled.Palette, MaterialTheme.colorScheme.secondary)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Dark Appearance", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                if (darkTheme) "Warm Charcoal Folio enabled" else "Archival Cotton Paper (Light)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    GroupedInsetDivider(startIndent = 16.dp)
+
+                    GroupedActionRow(
+                        title = "Dark Mode",
+                        subtitle = if (darkTheme) "${activePalette.label} Dark active" else "${activePalette.label} Light active",
+                        icon = Icons.Filled.DarkMode,
+                        iconTint = MaterialTheme.colorScheme.secondary,
+                        showChevron = false,
+                        trailing = {
+                            Switch(
+                                checked = darkTheme,
+                                onCheckedChange = vm::setDarkThemeEnabled,
+                                modifier = Modifier.testTag("settings_dark_theme_switch")
                             )
                         }
-                        Switch(
-                            checked = darkTheme,
-                            onCheckedChange = vm::setDarkThemeEnabled,
-                            modifier = Modifier.testTag("settings_dark_theme_switch")
-                        )
-                    }
+                    )
                 }
 
-                LifeOSSectionHeader("On-Time Alarms & Reminders")
-                RemindersCard(enabled = remindersEnabled, onToggle = vm::setRemindersEnabled)
-                ExactAlarmsRemindersRow()
-                BatteryReliabilityRow()
+                // ── SECURITY & APP LOCK ───────────────────────────────────────
+                GroupedSectionHeader("Security & App Lock")
+                GroupedCard {
+                    GroupedActionRow(
+                        title = "App Lock",
+                        subtitle = if (appLockType == AppLockType.PIN) {
+                            "4-digit PIN protects LifeOS. Tap to change or disable."
+                        } else {
+                            "Set a 4-digit PIN to protect your private diary and data."
+                        },
+                        icon = if (appLockType == AppLockType.PIN) Icons.Filled.Lock else Icons.Outlined.LockOpen,
+                        iconTint = if (appLockType == AppLockType.PIN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        badge = if (appLockType == AppLockType.PIN) "Active" else "Off",
+                        badgeTint = if (appLockType == AppLockType.PIN) semantic.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = onOpenAppLockSetup,
+                        modifier = Modifier.testTag("settings_app_lock_row")
+                    )
 
-                LifeOSSectionHeader("Backup & Local Storage")
-                LifeOSCard(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (appLockType == AppLockType.PIN) {
+                        GroupedInsetDivider()
+                        GroupedActionRow(
+                            title = "Lock LifeOS now",
+                            subtitle = "Immediately show the PIN lock screen",
+                            icon = Icons.Filled.Lock,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            onClick = onLockNow,
+                            modifier = Modifier.testTag("settings_lock_now_button")
+                        )
+                    }
+
+                    GroupedInsetDivider()
+                    GroupedActionRow(
+                        title = "Auto-lock in background",
+                        subtitle = "Require PIN when returning from another app",
+                        icon = Icons.Filled.PrivacyTip,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        showChevron = false,
+                        trailing = {
+                            Switch(
+                                checked = autoLockEnabled,
+                                onCheckedChange = vm::setAutoLockEnabled,
+                                enabled = appLockType == AppLockType.PIN,
+                                modifier = Modifier.testTag("settings_auto_lock_switch")
+                            )
+                        }
+                    )
+                }
+
+                // ── ON-TIME ALARMS & REMINDERS ────────────────────────────────
+                GroupedSectionHeader("Alarms & Reminders")
+                GroupedCard {
+                    RemindersRow(enabled = remindersEnabled, onToggle = vm::setRemindersEnabled)
+                    GroupedInsetDivider()
+                    ExactAlarmsRemindersRow()
+                    GroupedInsetDivider()
+                    BatteryReliabilityRow()
+                }
+
+                // ── BACKUP & LOCAL STORAGE ────────────────────────────────────
+                GroupedSectionHeader("Backup & Privacy")
+                GroupedCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            SettingsIcon(Icons.Filled.Backup, MaterialTheme.colorScheme.tertiary)
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.Backup,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("LifeOS snapshot", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Export and restore through Android Storage Access Framework.",
+                                    "Local Snapshot",
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+                                )
+                                Text(
+                                    "All journal, task, habit, and expense records stay private on this device.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        LifeOSPrimaryButton(
-                            text = "Export LifeOS backup",
-                            icon = Icons.Filled.Backup,
-                            onClick = { vm.exportBackup(context.filesDir) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("settings_export_backup_button")
-                        )
-                        LifeOSSecondaryButton(
-                            text = "Restore LifeOS backup",
-                            icon = Icons.Filled.Restore,
-                            onClick = { restoreLauncher.launch(arrayOf("application/json")) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("settings_restore_backup_button")
-                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            LifeOSPrimaryButton(
+                                text = "Export",
+                                icon = Icons.Filled.Backup,
+                                onClick = { vm.exportBackup(context.filesDir) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_export_backup_button")
+                            )
+                            LifeOSSecondaryButton(
+                                text = "Restore",
+                                icon = Icons.Filled.Restore,
+                                onClick = { restoreLauncher.launch(arrayOf("application/json")) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_restore_backup_button")
+                            )
+                        }
+
                         if (exported != null) {
                             LifeOSSecondaryButton(
                                 text = "Share exported backup",
@@ -376,23 +408,24 @@ fun SettingsScreen(
                                     .testTag("settings_share_backup_button")
                             )
                         }
+
                         Text(
-                            "Exports are plaintext JSON — only share them with people you trust. Restores are validated against the current format.",
+                            "Exports are plaintext JSON — only share with someone you trust. Network is only used when you tap AI Companion, Gemini Voice Transcription, or Weather.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
                         status?.let {
                             LifeOSPill(text = it, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
 
-                LifeOSSectionHeader("About")
                 Text(
-                    "LifeOS ${BuildConfig.VERSION_NAME} · Editorial Paper & Warm Ink · Private local vault",
+                    "LifeOS ${BuildConfig.VERSION_NAME} · ${activePalette.label} · Private on-device vault",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 24.dp)
+                    modifier = Modifier.padding(start = 4.dp, bottom = 28.dp)
                 )
             }
         }
@@ -400,108 +433,126 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: (() -> Unit)? = null,
-    accent: Color = MaterialTheme.colorScheme.primary,
-    badge: String? = null,
-    badgeTint: Color = MaterialTheme.colorScheme.primary,
-    testTag: String? = null
+private fun ColorPaletteGrid(
+    selected: AppThemePalette,
+    onSelect: (AppThemePalette) -> Unit
 ) {
-    LifeOSCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-        onClick = onClick
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SettingsIcon(icon, accent)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    badge?.let { LifeOSPill(text = it, tint = badgeTint) }
+    val palettes = AppThemePalette.entries
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        palettes.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowItems.forEach { palette ->
+                    val isSelected = palette == selected
+                    Surface(
+                        onClick = { onSelect(palette) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        },
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 0.5.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_palette_${palette.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.previewPrimary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = "Selected",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.previewSecondary)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = palette.label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = palette.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (onClick != null) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.size(20.dp)
-                )
             }
         }
     }
 }
 
 @Composable
-private fun SettingsIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accent: Color = MaterialTheme.colorScheme.primary
-) {
-    LifeOSIconBadge(
-        icon = icon,
-        contentDescription = null,
-        tint = accent,
-        size = 42.dp
-    )
-}
-
-@Composable
-private fun RemindersCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
+private fun RemindersRow(enabled: Boolean, onToggle: (Boolean) -> Unit) {
     val context = LocalContext.current
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         rememberPermissionState(android.Manifest.permission.POST_NOTIFICATIONS)
     } else null
 
-    LifeOSCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingsIcon(Icons.Filled.Notifications)
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("Task & habit reminders", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        when {
-                            !enabled -> "All reminders are silenced."
-                            permission != null && !permission.isGranted -> "Reminders are on · notifications not allowed yet."
-                            else -> "Active · fires via high-priority alarm clock."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = { checked ->
-                        if (checked) {
-                            if (permission != null && !permission.isGranted) {
-                                if (permission.status == PermissionStatus.PERMANENTLY_DENIED) permission.openSettings()
-                                else permission.request()
-                            }
-                            NotificationHelper.ensureChannel(context)
+    GroupedActionRow(
+        title = "Task & habit reminders",
+        subtitle = when {
+            !enabled -> "All reminders are silenced."
+            permission != null && !permission.isGranted -> "Reminders on · allow notifications to hear alarms."
+            else -> "Active · fires on the exact minute."
+        },
+        icon = Icons.Filled.Notifications,
+        iconTint = MaterialTheme.colorScheme.primary,
+        showChevron = false,
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = { checked ->
+                    if (checked) {
+                        if (permission != null && !permission.isGranted) {
+                            if (permission.status == PermissionStatus.PERMANENTLY_DENIED) permission.openSettings()
+                            else permission.request()
                         }
-                        onToggle(checked)
+                        NotificationHelper.ensureChannel(context)
                     }
-                )
-            }
+                    onToggle(checked)
+                }
+            )
         }
-    }
+    )
 }
 
-/**
- * Reports automatic exact-alarm readiness (`USE_EXACT_ALARM` on Android 13+,
- * `SCHEDULE_EXACT_ALARM` on Android 12) so scheduled task and habit alarms
- * fire on the exact minute without Doze delay.
- */
 @Composable
 private fun ExactAlarmsRemindersRow() {
     val context = LocalContext.current
@@ -529,26 +580,21 @@ private fun ExactAlarmsRemindersRow() {
         else -> context.getString(R.string.settings_alarms_reminders_not_allowed)
     }
 
-    SettingsRow(
-        icon = if (canScheduleExact) Icons.Filled.CheckCircle else Icons.Filled.Alarm,
-        accent = if (canScheduleExact) semantic.success else MaterialTheme.colorScheme.secondary,
+    GroupedActionRow(
         title = context.getString(R.string.settings_alarms_reminders_title),
-        subtitle = "${context.getString(R.string.settings_alarms_reminders_subtitle)}\n$statusText",
-        badge = if (canScheduleExact) "On time" else "Action needed",
+        subtitle = statusText,
+        icon = if (canScheduleExact) Icons.Filled.CheckCircle else Icons.Filled.Alarm,
+        iconTint = if (canScheduleExact) semantic.success else MaterialTheme.colorScheme.secondary,
+        badge = if (canScheduleExact) "On time" else "Action",
         badgeTint = if (canScheduleExact) semantic.success else semantic.warning,
         onClick = if (requiresManualGrant || !canScheduleExact) {
             { PermissionManager.openExactAlarmSettings(context) }
-        } else {
-            null
-        },
-        testTag = "settings_exact_alarms_row"
+        } else null,
+        showChevron = requiresManualGrant || !canScheduleExact,
+        modifier = Modifier.testTag("settings_exact_alarms_row")
     )
 }
 
-/**
- * Surfaces Android's battery optimization state so OEM power savers never delay
- * scheduled LifeOS alarms in the background.
- */
 @Composable
 private fun BatteryReliabilityRow() {
     val context = LocalContext.current
@@ -566,17 +612,17 @@ private fun BatteryReliabilityRow() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    SettingsRow(
-        icon = Icons.Filled.BatteryChargingFull,
-        accent = if (unrestricted) semantic.success else MaterialTheme.colorScheme.tertiary,
+    GroupedActionRow(
         title = context.getString(R.string.settings_battery_reliability_title),
         subtitle = context.getString(
             if (unrestricted) R.string.settings_battery_reliability_unrestricted
             else R.string.settings_battery_reliability_optimized
         ),
+        icon = Icons.Filled.BatteryChargingFull,
+        iconTint = if (unrestricted) semantic.success else MaterialTheme.colorScheme.tertiary,
         badge = if (unrestricted) "Unrestricted" else "Recommended",
         badgeTint = if (unrestricted) semantic.success else MaterialTheme.colorScheme.tertiary,
         onClick = { PermissionManager.openBatteryOptimizationSettings(context) },
-        testTag = "settings_battery_reliability_row"
+        modifier = Modifier.testTag("settings_battery_reliability_row")
     )
 }

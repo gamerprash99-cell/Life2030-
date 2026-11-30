@@ -7,6 +7,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,7 +43,7 @@ import com.lifeos.app.ui.components.LifeOSAmbientBackground
 import com.lifeos.app.ui.components.enableLifeOSEdgeToEdge
 import com.lifeos.app.ui.navigation.LifeOSNavHost
 import com.lifeos.app.ui.onboarding.OnboardingScreen
-import com.lifeos.app.ui.security.AppLockScreen
+import com.lifeos.app.ui.applock.VaultUnlockScreen
 import com.lifeos.app.ui.security.DataKeyErrorScreen
 import com.lifeos.app.ui.theme.LifeOSTheme
 import java.io.File
@@ -85,10 +93,12 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         val serviceLocator = locator
                         val darkTheme by serviceLocator.settingsStore.darkThemeEnabled.collectAsState(initial = false)
+                        val paletteKey by serviceLocator.settingsStore.appThemePalette.collectAsState(initial = "slate_cobalt")
+                        val activePalette = com.lifeos.app.ui.theme.AppThemePalette.fromKey(paletteKey)
 
                         SideEffect { enableLifeOSEdgeToEdge(darkTheme) }
 
-                        LifeOSTheme(darkTheme = darkTheme) {
+                        LifeOSTheme(darkTheme = darkTheme, palette = activePalette) {
                             CompositionLocalProvider(LocalServiceLocator provides serviceLocator) {
                                 LifeOSAmbientBackground {
                                     if (initState == DatabaseInit.Ready) {
@@ -214,14 +224,49 @@ private fun AppLockGate(
             unlocked = false
         }
     }
-    when {
+
+    val stage = when {
         // Unknown: keep the whole app covered until the real lock state resolves.
-        resolved == null -> AppLockGatePlaceholder()
-        resolved == AppLockType.NONE -> content(false, onLockNow)
-        unlocked -> content(true, onLockNow)
-        else -> AppLockScreen(lockType = resolved, onUnlocked = { unlocked = true })
+        resolved == null -> AppLockGateStage.LOADING
+        resolved == AppLockType.NONE || unlocked -> AppLockGateStage.UNLOCKED
+        else -> AppLockGateStage.LOCKED
+    }
+
+    AnimatedContent(
+        targetState = stage,
+        transitionSpec = {
+            when {
+                // Triggering App Lock: lock screen glides and fades smoothly over the app
+                targetState == AppLockGateStage.LOCKED -> {
+                    (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 1.03f, animationSpec = tween(260, easing = FastOutSlowInEasing)))
+                        .togetherWith(fadeOut(tween(200, easing = FastOutSlowInEasing)))
+                }
+                // Authenticated unlock: lock screen dissolves smoothly to reveal the app
+                initialState == AppLockGateStage.LOCKED && targetState == AppLockGateStage.UNLOCKED -> {
+                    (fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.98f, animationSpec = tween(280, easing = FastOutSlowInEasing)))
+                        .togetherWith(
+                            fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 1.02f, animationSpec = tween(240, easing = FastOutSlowInEasing))
+                        )
+                }
+                else -> {
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                }
+            }
+        },
+        label = "appLockGateTransition"
+    ) { currentStage ->
+        when (currentStage) {
+            AppLockGateStage.LOADING -> AppLockGatePlaceholder()
+            AppLockGateStage.LOCKED -> VaultUnlockScreen(onUnlocked = { unlocked = true })
+            AppLockGateStage.UNLOCKED -> content(isAppLockActive, onLockNow)
+        }
     }
 }
+
+private enum class AppLockGateStage { LOADING, LOCKED, UNLOCKED }
 
 /** Opaque placeholder drawn while the lock state is still loading — never content. */
 @Composable

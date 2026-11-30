@@ -2,6 +2,25 @@
 
 Change log for LifeOS (newest updates first; historical branch entries preserved below).
 
+## 2026-11-30 — Brand-New Journal Module Rebuilt From Zero (Legacy Diary UI Permanently Deleted)
+
+### Permanent Deletions
+- Permanently deleted all 30 legacy Diary UI files under `app/src/main/java/com/lifeos/app/ui/diary/`, `app/src/main/java/com/lifeos/app/ui/theme/DiaryDesign2.kt`, and all 11 legacy Diary UI test files under `app/src/test/java/com/lifeos/app/ui/diary/`.
+- Preserved the shared Room v7 schema (`DiaryEntity`, `DiaryDao`, `DiaryRepository`, `DiaryAttachment`) so existing user entries, backups, Timeline, and Global Search continue working with zero data loss or schema migration.
+
+### Brand-New `com.lifeos.app.ui.journal` Module (Built From Scratch)
+- **Design System (`JournalTheme.kt`, `img_journal_folio_art.jpg`)**: Editorial Book & Fountain Ink theme synced to both system and in-app dark/light mode (`#F7F2E8` archival cotton paper / `#121110` obsidian folio), 6 persisted per-entry stationery leaves (`Cotton`, `Parchment`, `Sage Leaf`, `Clay Blush`, `Rain Slate`, `Dusk Mist`), Canvas-drawn `Ruled` / `Dot Grid` / `Blank` writing surfaces, and 3 bundled font styles (`Fraunces`, `Plus Jakarta`, `Kalam` handwriting).
+- **Journal Home (`JournalHomeScreen.kt`, `JournalViewModel.kt`, `JournalComponents.kt`)**: editorial masthead with live writing streak & page count, live key-free `LiveWeatherPill`, All/By-Day/Starred scope switcher + collapsible 30-day date ribbon with terracotta memory dots, daily reflection prompt card, mood filter strip, bespoke entry cards, custom illustrated empty state, and terracotta wax-seal FAB.
+- **Writing Studio (`JournalComposerScreen.kt`, `JournalComposerViewModel.kt`)**: full-window `ComposerWindowOwner()` + `BackHandler` unsaved-change guard, date/time pickers, stationery/pattern/typography studio drawer, tags drawer, quick-insert blocks, zero-permission Android Photo Picker (`PickVisualMedia`), real voice memo recording & playback, and device location + key-free Open-Meteo live weather stamping.
+- **Reader, Calendar Archive, Search & Insights (`JournalDetailScreen.kt`, `JournalCalendarScreen.kt`, `JournalSearchScreen.kt`, `JournalInsightsScreen.kt`)**: book-page reader with photo gallery, inline voice playback, weather/place card, bookmark & share; full month-by-month calendar archive with previous/next navigation; debounced full-text + mood search; and local on-device insights (streak hero, mood balance, 14-day Canvas valence sparkline, Mon–Sun rhythm chart, recurring themes).
+- **Navigation & Tests (`LifeOSNavHost.kt`, `JournalFeatureTests.kt`)**: wired all 5 routes to `ui.journal` and added fresh JVM unit tests covering all 5 Journal ViewModels.
+
+### Verification (executed)
+```text
+compile_applet (:app:assembleDebug)   → BUILD SUCCESSFUL
+gradle :app:testDebugUnitTest         → BUILD SUCCESSFUL (all 374 JVM unit tests pass, 0 failures)
+```
+
 ## 2026-11-30 — Editorial Paper & Warm Ink Full-App Redesign, Diary Overhaul, Top-Bar App Lock, Auto Exact Alarms & Key-Free Live Weather
 
 ### Design System & Shared UI Components

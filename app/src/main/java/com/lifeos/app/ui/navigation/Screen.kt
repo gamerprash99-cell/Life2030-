@@ -107,6 +107,17 @@ sealed class Screen(val route: String) {
     object SnapView : Screen("snap/view/{captureId}") {
         fun createRoute(captureId: String) = "snap/view/$captureId"
     }
+
+    /** Hybrid Gemini AI + Offline personal companion (diary co-pilot, chat, reminders). */
+    object AiCompanion : Screen("ai_companion?prompt={prompt}") {
+        fun createRoute(prompt: String? = null): String {
+            val encoded = if (prompt.isNullOrBlank()) "" else android.net.Uri.encode(prompt)
+            return "ai_companion?prompt=$encoded"
+        }
+    }
+
+    /** 60-second Evening Wind-Down daily ritual (task rollover, 1-line diary, tomorrow reminder). */
+    object WindDown : Screen("wind_down")
 }
 
 /**

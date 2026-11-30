@@ -69,21 +69,20 @@ import com.lifeos.app.domain.model.BudgetProgress
 import com.lifeos.app.domain.model.ExpenseCategories
 import com.lifeos.app.domain.model.isAutomaticallyCaptured
 import com.lifeos.app.ui.components.GlassChip
+import com.lifeos.app.ui.components.GroupedCard
+import com.lifeos.app.ui.components.GroupedInsetDivider
+import com.lifeos.app.ui.components.GroupedSectionHeader
 import com.lifeos.app.ui.components.LifeOSEmptyState
 import com.lifeos.app.ui.components.LifeOSEyebrow
-import com.lifeos.app.ui.components.LifeOSHeroCard
-import com.lifeos.app.ui.components.LifeOSPill
 import com.lifeos.app.ui.components.LifeOSPrimaryButton
-import com.lifeos.app.ui.components.LifeOSScreenHeader
 import com.lifeos.app.ui.components.LifeOSSecondaryButton
 import com.lifeos.app.ui.components.LifeOSSurface
 import com.lifeos.app.ui.components.LifeOSTopBar
-import com.lifeos.app.ui.components.LiquidGlassFab
-import com.lifeos.app.ui.theme.LifeOSGoldBright
 import com.lifeos.app.ui.theme.LifeOSMonoFamily
 import com.lifeos.app.ui.theme.LifeOSRadius
 import com.lifeos.app.ui.theme.LifeOSSpacing
 import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
+import androidx.compose.material3.Surface
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -154,16 +153,29 @@ fun ExpensesScreen(onBack: (() -> Unit)? = null) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (onBack != null) {
-                LifeOSTopBar("Expenses", monthLabel, onBack = onBack)
+                LifeOSTopBar(
+                    title = "Expenses",
+                    subtitle = monthLabel,
+                    onBack = onBack,
+                    actions = {
+                        Surface(
+                            onClick = { showAddSheet = true },
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("expenses_add_fab")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = "Add expense", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                                Text("Add", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+                            }
+                        }
+                    }
+                )
             }
-        },
-        floatingActionButton = {
-            LiquidGlassFab(
-                icon = Icons.Filled.Add,
-                contentDescription = "Add expense",
-                onClick = { showAddSheet = true },
-                modifier = Modifier.testTag("expenses_add_fab")
-            )
         }
     ) { padding ->
         LazyColumn(
@@ -174,18 +186,54 @@ fun ExpensesScreen(onBack: (() -> Unit)? = null) {
                 start = LifeOSSpacing.screenPadding,
                 end = LifeOSSpacing.screenPadding,
                 top = if (onBack != null) 8.dp else 12.dp,
-                bottom = LifeOSSpacing.fabContentClearance + 24.dp
+                bottom = 28.dp
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (onBack == null) {
                 item(key = "header") {
-                    LifeOSScreenHeader(
-                        title = "Expenses",
-                        eyebrow = monthLabel,
-                        subtitle = "Private personal ledger · stays on your device.",
-                        modifier = Modifier.padding(horizontal = 0.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Expenses",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = monthLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            onClick = { showAddSheet = true },
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("expenses_add_fab")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.Add,
+                                    contentDescription = "Add expense",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    "Add",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -207,12 +255,12 @@ fun ExpensesScreen(onBack: (() -> Unit)? = null) {
 
             if (categoryTotals.isNotEmpty()) {
                 item(key = "categories") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LifeOSEyebrow("By category", modifier = Modifier.padding(horizontal = 2.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GroupedSectionHeader("By Category")
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(categoryTotals, key = { it.first }) { (category, amount) ->
                                 LifeOSSurface(
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -239,41 +287,35 @@ fun ExpensesScreen(onBack: (() -> Unit)? = null) {
                 }
             }
 
-            item(key = "ledger-title") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    LifeOSEyebrow("Recent transactions")
-                    if (expenses.isNotEmpty()) {
-                        Text(
-                            "${expenses.size} entries",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            item(key = "ledger-section") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GroupedSectionHeader(
+                        title = "Recent Transactions",
+                        count = if (expenses.isNotEmpty()) "${expenses.size}" else null
+                    )
+                    if (expenses.isEmpty()) {
+                        GroupedCard {
+                            Box(modifier = Modifier.padding(16.dp)) {
+                                LifeOSEmptyState(
+                                    icon = Icons.Filled.Payments,
+                                    title = "No expenses logged",
+                                    body = "Tap Add to record coffee, groceries, or a monthly bill.",
+                                    actionLabel = "Log first expense",
+                                    onAction = { showAddSheet = true }
+                                )
+                            }
+                        }
+                    } else {
+                        GroupedCard {
+                            expenses.forEachIndexed { index, expense ->
+                                ExpenseGroupedRow(expense)
+                                if (index < expenses.lastIndex) {
+                                    GroupedInsetDivider(startIndent = 68.dp)
+                                }
+                            }
+                        }
                     }
                 }
-            }
-
-            if (expenses.isEmpty()) {
-                item(key = "empty") {
-                    LifeOSSurface(Modifier.fillMaxWidth()) {
-                        LifeOSEmptyState(
-                            icon = Icons.Filled.Payments,
-                            title = "No expenses logged",
-                            body = "Tap ＋ to record a coffee, groceries, or a monthly bill.",
-                            actionLabel = "Log first expense",
-                            onAction = { showAddSheet = true }
-                        )
-                    }
-                }
-            }
-
-            items(expenses, key = { it.id }) { expense ->
-                ExpenseRowCard(expense)
             }
         }
     }
@@ -301,104 +343,108 @@ fun ExpensesScreen(onBack: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun ExpenseRowCard(expense: ExpenseEntity) {
-    LifeOSSurface(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+private fun ExpenseGroupedRow(expense: ExpenseEntity) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(LifeOSRadius.medium))
-                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    ExpenseCategories.emojiFor(expense.category),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    expense.merchant ?: expense.category,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        expense.category,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "· ${DateTimeUtils.formatMinutes(expense.timeMinutes)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (expense.isAutomaticallyCaptured()) {
-                    AutoDetectedLabel()
-                }
-            }
             Text(
-                CurrencyFormatter.format(expense.amount),
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = LifeOSMonoFamily),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                ExpenseCategories.emojiFor(expense.category),
+                style = MaterialTheme.typography.titleMedium
             )
         }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                expense.merchant ?: expense.category,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    expense.category,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "· ${DateTimeUtils.formatMinutes(expense.timeMinutes)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (expense.isAutomaticallyCaptured()) {
+                AutoDetectedLabel()
+            }
+        }
+        Text(
+            CurrencyFormatter.format(expense.amount),
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = LifeOSMonoFamily),
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
 @Composable
 private fun FirstBudgetCard(spent: Double, count: Int, onSetBudget: () -> Unit) {
-    LifeOSHeroCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    GroupedCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "MONTHLY SPEND",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LifeOSGoldBright
+                    "Monthly Spend",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(LifeOSRadius.pill))
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .clickable(onClick = onSetBudget)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testTag("expenses_set_budget_button")
+                Surface(
+                    onClick = onSetBudget,
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    modifier = Modifier.testTag("expenses_set_budget_button")
                 ) {
                     Text(
                         "Set budget",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
             }
             Text(
                 CurrencyFormatter.format(spent),
-                style = MaterialTheme.typography.displaySmall.copy(fontFamily = LifeOSMonoFamily),
-                color = Color.White
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFamily = LifeOSMonoFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                if (count == 0) "Set a monthly budget to track your remaining headroom automatically."
-                else "$count transaction${if (count == 1) "" else "s"} logged · add a monthly cap to see remaining balance.",
+                if (count == 0) "Set a monthly budget to see remaining headroom automatically."
+                else "$count transaction${if (count == 1) "" else "s"} logged · add a monthly cap to track remaining balance.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.85f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -414,37 +460,48 @@ private fun BudgetCard(progress: BudgetProgress, dailyAverage: Double, onEdit: (
     } else {
         "${CurrencyFormatter.format(progress.remaining)} left"
     }
+    val accentColor = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
-    val heroBrush = if (over) {
-        Brush.linearGradient(listOf(Color(0xFF7D241C), Color(0xFFA93728), Color(0xFFC85A32)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFF143B32), Color(0xFF1E5245), Color(0xFF286655)))
-    }
-
-    LifeOSHeroCard(brush = heroBrush) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    GroupedCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    if (over) "OVER BUDGET" else "MONTHLY BUDGET",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (over) Color(0xFFFFD6CE) else LifeOSGoldBright
+                    if (over) "Over Monthly Budget" else "Monthly Budget",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = accentColor
                 )
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(LifeOSRadius.pill))
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .clickable(onClick = onEdit)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testTag("expenses_edit_budget_button"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                Surface(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.testTag("expenses_edit_budget_button")
                 ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                    Text("Edit", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            "Edit",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
 
@@ -455,38 +512,44 @@ private fun BudgetCard(progress: BudgetProgress, dailyAverage: Double, onEdit: (
             ) {
                 Text(
                     CurrencyFormatter.format(progress.spent),
-                    style = MaterialTheme.typography.displaySmall.copy(fontFamily = LifeOSMonoFamily),
-                    color = Color.White
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontFamily = LifeOSMonoFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     "$percent%",
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = LifeOSMonoFamily),
-                    color = Color.White.copy(alpha = 0.90f)
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = LifeOSMonoFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = accentColor
                 )
             }
 
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(9.dp)
+                    .height(8.dp)
                     .clip(RoundedCornerShape(LifeOSRadius.pill))
-                    .background(Color.White.copy(alpha = 0.22f))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
                     .semantics { contentDescription = "$percent% of monthly budget used, $status" }
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(animatedFraction)
-                        .height(9.dp)
+                        .height(8.dp)
                         .clip(RoundedCornerShape(LifeOSRadius.pill))
-                        .background(if (over) Color(0xFFFFB5A7) else LifeOSGoldBright)
+                        .background(accentColor)
                 )
             }
 
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(LifeOSRadius.medium))
-                    .background(Color.White.copy(alpha = 0.10f))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -504,11 +567,15 @@ private fun BudgetCard(progress: BudgetProgress, dailyAverage: Double, onEdit: (
 @Composable
 private fun ExpenseHeroStat(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.72f))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(
             value,
             style = MaterialTheme.typography.titleSmall.copy(fontFamily = LifeOSMonoFamily),
-            color = Color.White
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

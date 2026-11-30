@@ -81,6 +81,18 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import com.lifeos.app.core.ai.OfflineSmartCommandParser
+import com.lifeos.app.core.ai.SmartCommand
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
 import com.lifeos.app.core.util.DateTimeUtils
@@ -90,14 +102,15 @@ import com.lifeos.app.data.db.entities.TaskEntity
 import com.lifeos.app.data.db.entities.TaskPriority
 import com.lifeos.app.data.repository.TaskRepository
 import com.lifeos.app.ui.components.ExactAlarmPermissionHost
+import com.lifeos.app.ui.components.GroupedCard
+import com.lifeos.app.ui.components.GroupedInsetDivider
+import com.lifeos.app.ui.components.GroupedSectionHeader
 import com.lifeos.app.ui.components.LifeOSCard
 import com.lifeos.app.ui.components.LifeOSGradientButton
-import com.lifeos.app.ui.components.LifeOSHeroCard
 import com.lifeos.app.ui.components.LifeOSPill
-import com.lifeos.app.ui.components.LifeOSSegmentedControl
 import com.lifeos.app.ui.components.LifeOSTopBar
-import com.lifeos.app.ui.components.LiquidGlassFab
 import com.lifeos.app.ui.components.LiquidGlassSurface
+import com.lifeos.app.ui.components.NativeSegmentedControl
 import com.lifeos.app.ui.components.ReminderPermissionHost
 import com.lifeos.app.ui.components.ReminderRepeatSelector
 import com.lifeos.app.ui.components.ReminderTimePickerDialog
@@ -158,6 +171,23 @@ class TasksViewModel(private val taskRepository: TaskRepository) : ViewModel() {
         }
     }
 
+    fun addSmartTask(cmd: SmartCommand.CreateTask) {
+        if (cmd.title.isBlank()) return
+        viewModelScope.launch {
+            taskRepository.createTask(
+                title = cmd.title.trim(),
+                description = null,
+                dueDateEpochDay = cmd.dueDateEpochDay,
+                dueTimeMinutes = cmd.dueTimeMinutes,
+                priority = cmd.priority,
+                category = cmd.category,
+                reminderEpochMillis = cmd.reminderEpochMillis,
+                reminderRepeatType = cmd.reminderRepeatType,
+                repeatRule = cmd.repeatRule
+            )
+        }
+    }
+
     fun keepForTomorrow(id: String) = viewModelScope.launch { taskRepository.keepForTomorrow(id, today) }
 
     /** Updates (or clears) a task's reminder time/cadence via the shared reminder pipeline. */
@@ -175,16 +205,12 @@ class TasksViewModel(private val taskRepository: TaskRepository) : ViewModel() {
 private enum class TaskScope(val label: String) { ALL("All"), TODAY("Today"), UPCOMING("Upcoming") }
 
 @Composable
-fun TasksScreen() {
+fun TasksScreen(onBack: (() -> Unit)? = null) {
     val locator = LocalServiceLocator.current
     val viewModel: TasksViewModel = viewModel(factory = LambdaViewModelFactory { TasksViewModel(locator.taskRepository) })
     val today by viewModel.tasksToday.collectAsState()
     val overdue by viewModel.overdue.collectAsState()
-    // TODAY is the landing scope: it is the list the screen was built around, and
-    // keeping it the default means the view a user first sees does not change when
-    // `All` starts carrying the future as well.
     var scope by rememberSaveable { mutableStateOf(TaskScope.TODAY) }
-    // Read only when a scope that shows it is on screen — see TasksViewModel.upcoming.
     val upcoming by remember(scope) {
         if (scope == TaskScope.ALL || scope == TaskScope.UPCOMING) viewModel.upcoming else flowOf(emptyList())
     }.collectAsState(initial = emptyList())
@@ -192,12 +218,13 @@ fun TasksScreen() {
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var editReminderTask by remember { mutableStateOf<TaskEntity?>(null) }
     var editRepeatType by remember { mutableStateOf(ReminderRepeatType.ONCE) }
+    var quickInput by rememberSaveable { mutableStateOf("") }
+    val previewSmart = remember(quickInput) {
+        if (quickInput.trim().length >= 2) OfflineSmartCommandParser.parseTaskOrReminder(quickInput) else null
+    }
+    val reminderPermissionHost = rememberReminderPermissionHost()
     val coroutineScope = rememberCoroutineScope()
 
-    // `All` was identical to `Today` — both read the same `today` list — so the
-    // chip looked like a filter and did nothing. `All` now also carries everything
-    // still ahead; overdue work keeps its own section above the list instead of
-    // being listed twice, exactly as it already was under `Today`.
     val inScope = when (scope) {
         TaskScope.TODAY -> today
         TaskScope.ALL -> today + upcoming
@@ -206,124 +233,187 @@ fun TasksScreen() {
     val categories = remember(inScope) {
         inScope.mapNotNull { it.category }.distinct().sorted()
     }
-    // A category chip for a category that no longer exists in the current scope
-    // would silently show nothing, so an out-of-scope selection falls back to All.
     val activeCategory = category?.takeIf { it in categories }
     val filtered = activeCategory?.let { c -> inScope.filter { it.category == c } } ?: inScope
     val showOverdue = overdue.isNotEmpty() && scope != TaskScope.UPCOMING
-    // The header counts what is actually on screen — the list plus the overdue
-    // section when it is shown. De-duplicated because a task due today with a
-    // time already past is reported by both the day query and the overdue query.
     val visible = if (showOverdue) (inScope + overdue).distinctBy { it.id } else inScope
     val pending = visible.count { !it.isCompleted }
     val completed = visible.count { it.isCompleted }
 
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        // The parent LifeOSNavHost Scaffold has already inset this destination
-        // for the status bar, the bottom navigation and the system navigation
-        // area. `Modifier.padding` does not *consume* insets, so a nested
-        // Scaffold asking for `systemBars` again added the status bar and the
-        // navigation bar a second time — a blank band above the header and below
-        // the last card, and a FAB pushed down under the bottom navigation.
-        // Zeroing the nested content insets leaves the destination's own real
-        // safe area exactly as the NavHost computed it.
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        floatingActionButton = {
-            LiquidGlassFab(
-                icon = Icons.Filled.Add,
-                contentDescription = "Add task",
-                onClick = { showAddDialog = true }
-            )
-        }
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxWidth().padding(padding),
-            contentPadding = PaddingValues(
-                start = LifeOSSpacing.screenPadding,
-                end = LifeOSSpacing.screenPadding,
-                top = 8.dp,
-                bottom = LifeOSSpacing.fabContentClearance
-            ),
-            verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.sectionSpacing)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
         ) {
-            item { TasksHeader(pending = pending, completed = completed) }
-            if (pending + completed > 0) {
-                item { TasksProgressHero(pending = pending, completed = completed) }
-            }
-            item { TaskScopeRow(selected = scope, onSelect = { scope = it }) }
-            // The category chips only earn their row once there is more than one
-            // real category to switch between; with none, they duplicated the
-            // scope row and made a single "All" chip look like a broken filter.
-            if (categories.size > 1) {
-                item {
-                    CategoryFilterRow(
-                        categories = categories,
-                        selected = activeCategory,
-                        onSelect = { category = it }
-                    )
+            LifeOSTopBar(
+                title = "Tasks",
+                subtitle = "$pending open · $completed done",
+                onBack = onBack,
+                actions = {
+                    Surface(
+                        onClick = { showAddDialog = true },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("tasks_add_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Add,
+                                contentDescription = "Add task",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                "New",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
                 }
-            }
-            if (showOverdue) {
-                item { TasksSectionHeader(title = "Overdue", count = overdue.size) }
-                items(overdue, key = { "overdue-${it.id}" }) { task ->
-                    TaskCard(
-                        task = task,
-                        onToggle = { viewModel.toggleTask(task.id, it) },
-                        onKeepForTomorrow = { viewModel.keepForTomorrow(task.id) },
-                        onEditReminder = {
-                            coroutineScope.launch {
-                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
-                                editReminderTask = task
+            )
+
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = LifeOSSpacing.screenPadding,
+                    end = LifeOSSpacing.screenPadding,
+                    top = 8.dp,
+                    bottom = 32.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item(key = "tasks_quick_bar") {
+                    TasksQuickNaturalBar(
+                        value = quickInput,
+                        onValueChange = { quickInput = it },
+                        preview = previewSmart,
+                        onSubmit = {
+                            val cmd = OfflineSmartCommandParser.parseTaskOrReminder(quickInput)
+                            if (cmd != null) {
+                                val run = {
+                                    viewModel.addSmartTask(cmd)
+                                    quickInput = ""
+                                }
+                                if (cmd.reminderEpochMillis != null) {
+                                    reminderPermissionHost.runProtectedOrContinue(run)
+                                } else {
+                                    run()
+                                }
                             }
                         }
                     )
                 }
-            }
-            item {
-                TasksSectionHeader(
-                    title = if (activeCategory != null) activeCategory else scope.focusTitle(),
-                    count = filtered.count { !it.isCompleted }
-                )
-            }
-            val pendingTasks = filtered.filter { !it.isCompleted }
-            if (pendingTasks.isEmpty()) {
-                item {
-                    EmptyFocusCard(
-                        scope = scope,
-                        currentFilter = activeCategory,
-                        onAddTask = { showAddDialog = true }
+
+                item(key = "tasks_scope") {
+                    NativeSegmentedControl(
+                        options = TaskScope.entries.toList(),
+                        selected = scope,
+                        onSelect = { scope = it },
+                        label = { it.label },
+                        tagPrefix = "tasks_scope"
                     )
                 }
-            } else {
-                items(pendingTasks, key = { "${scope.name}-${it.id}" }) { task ->
-                    TaskCard(
-                        task = task,
-                        onToggle = { viewModel.toggleTask(task.id, it) },
-                        onKeepForTomorrow = { viewModel.keepForTomorrow(task.id) },
-                        onEditReminder = {
-                            coroutineScope.launch {
-                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
-                                editReminderTask = task
-                            }
-                        }
-                    )
+
+                if (categories.size > 1) {
+                    item(key = "tasks_categories") {
+                        CategoryFilterRow(
+                            categories = categories,
+                            selected = activeCategory,
+                            onSelect = { category = it }
+                        )
+                    }
                 }
-            }
-            if (scope != TaskScope.UPCOMING && completed > 0) {
-                item { TasksSectionHeader(title = "Completed", count = completed) }
-                items(filtered.filter { t -> t.isCompleted }, key = { t -> "done-${t.id}" }) { task ->
-                    TaskCard(
-                        task = task,
-                        onToggle = { viewModel.toggleTask(task.id, it) },
-                        onKeepForTomorrow = {},
-                        onEditReminder = {
-                            coroutineScope.launch {
-                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
-                                editReminderTask = task
+
+                if (showOverdue) {
+                    item(key = "tasks_overdue_section") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            GroupedSectionHeader(title = "Overdue", count = "${overdue.size}")
+                            GroupedCard {
+                                overdue.forEachIndexed { idx, task ->
+                                    TaskGroupedRow(
+                                        task = task,
+                                        onToggle = { viewModel.toggleTask(task.id, it) },
+                                        onKeepForTomorrow = { viewModel.keepForTomorrow(task.id) },
+                                        onEditReminder = {
+                                            coroutineScope.launch {
+                                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
+                                                editReminderTask = task
+                                            }
+                                        }
+                                    )
+                                    if (idx < overdue.lastIndex) GroupedInsetDivider(startIndent = 52.dp)
+                                }
                             }
                         }
-                    )
+                    }
+                }
+
+                val pendingTasks = filtered.filter { !it.isCompleted }
+                item(key = "tasks_pending_section") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GroupedSectionHeader(
+                            title = activeCategory ?: scope.focusTitle(),
+                            count = "${pendingTasks.size}"
+                        )
+                        if (pendingTasks.isEmpty()) {
+                            EmptyFocusCard(
+                                scope = scope,
+                                currentFilter = activeCategory,
+                                onAddTask = { showAddDialog = true }
+                            )
+                        } else {
+                            GroupedCard {
+                                pendingTasks.forEachIndexed { idx, task ->
+                                    TaskGroupedRow(
+                                        task = task,
+                                        onToggle = { viewModel.toggleTask(task.id, it) },
+                                        onKeepForTomorrow = { viewModel.keepForTomorrow(task.id) },
+                                        onEditReminder = {
+                                            coroutineScope.launch {
+                                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
+                                                editReminderTask = task
+                                            }
+                                        }
+                                    )
+                                    if (idx < pendingTasks.lastIndex) GroupedInsetDivider(startIndent = 52.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val completedTasks = filtered.filter { it.isCompleted }
+                if (scope != TaskScope.UPCOMING && completedTasks.isNotEmpty()) {
+                    item(key = "tasks_completed_section") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            GroupedSectionHeader(title = "Completed", count = "${completedTasks.size}")
+                            GroupedCard {
+                                completedTasks.forEachIndexed { idx, task ->
+                                    TaskGroupedRow(
+                                        task = task,
+                                        onToggle = { viewModel.toggleTask(task.id, it) },
+                                        onKeepForTomorrow = {},
+                                        onEditReminder = {
+                                            coroutineScope.launch {
+                                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
+                                                editReminderTask = task
+                                            }
+                                        }
+                                    )
+                                    if (idx < completedTasks.lastIndex) GroupedInsetDivider(startIndent = 52.dp)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -361,91 +451,96 @@ fun TasksScreen() {
 }
 
 @Composable
-private fun TasksHeader(pending: Int, completed: Int) {
-    LifeOSTopBar(
-        title = "Tasks & Projects",
-        subtitle = "$pending pending · $completed completed",
-        modifier = Modifier
-    )
-}
-
-/**
- * The one thing that leads Tasks: how much of the visible list is cleared, as a
- * single animated ratio. Both numbers are the same counts the header states, so
- * the hero can never disagree with the list beneath it.
- */
-@Composable
-private fun TasksProgressHero(pending: Int, completed: Int) {
-    val total = pending + completed
-    val fraction = if (total > 0) completed.toFloat() / total else 0f
-    val progress by animateFloatAsState(fraction, tween(600), label = "tasksProgress")
-    LifeOSHeroCard {
-        Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "IN FOCUS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = com.lifeos.app.ui.theme.LifeOSGoldBright
-                    )
-                    Text(
-                        "$completed of $total",
-                        style = MaterialTheme.typography.displaySmall.copy(fontFamily = com.lifeos.app.ui.theme.LifeOSMonoFamily),
-                        color = Color.White
-                    )
-                    Text(
-                        if (pending == 0) "Every task cleared" else "$pending still open",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.88f)
+private fun TasksQuickNaturalBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    preview: SmartCommand.CreateTask?,
+    onSubmit: () -> Unit
+) {
+    GroupedCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    Icons.Filled.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) {
+                        Text(
+                            "Quick add: “Call Alex tomorrow 6pm”",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tasks_smart_input")
                     )
                 }
-                Box(
-                    Modifier
-                        .size(62.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "${(fraction * 100).toInt()}%",
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = com.lifeos.app.ui.theme.LifeOSMonoFamily),
-                        color = Color.White
-                    )
+                if (value.isNotBlank()) {
+                    Surface(
+                        onClick = onSubmit,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .testTag("tasks_smart_submit")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Add smart task",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 }
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(LifeOSRadius.pill))
-                    .background(Color.White.copy(alpha = 0.22f))
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(LifeOSRadius.pill))
-                        .background(com.lifeos.app.ui.theme.LifeOSGoldBright)
-                )
+            if (preview != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Alarm,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = preview.summaryLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
-}
-
-/**
- * Scope chips. Given zero horizontal content padding of its own: the chips live
- * inside the screen's padded LazyColumn, and a LazyRow that also padded itself
- * pushed the row that far right and made it look misaligned against the header
- * and the section titles above it.
- */
-@Composable
-private fun TaskScopeRow(selected: TaskScope, onSelect: (TaskScope) -> Unit) {
-    LifeOSSegmentedControl(
-        options = TaskScope.entries.toList(),
-        selected = selected,
-        onSelect = onSelect,
-        label = { it.label }
-    )
 }
 
 @Composable
@@ -508,47 +603,15 @@ private fun TaskScope.focusTitle(): String = when (this) {
 }
 
 @Composable
-private fun TasksSectionHeader(title: String, count: Int) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        LifeOSPill(text = "$count")
-    }
-}
-
-@Composable
 private fun EmptyFocusCard(scope: TaskScope, currentFilter: String?, onAddTask: () -> Unit) {
-    LifeOSCard(
-        modifier = Modifier.fillMaxWidth(),
-        tint = MaterialTheme.colorScheme.primary
-    ) {
+    GroupedCard {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp),
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                Modifier
-                    .size(60.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.Spa,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
             Text(
                 when {
                     currentFilter != null -> "No $currentFilter tasks ${scope.adverb()}"
@@ -556,16 +619,16 @@ private fun EmptyFocusCard(scope: TaskScope, currentFilter: String?, onAddTask: 
                     scope == TaskScope.TODAY -> "Nothing scheduled today"
                     else -> "No tasks yet"
                 },
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
             Text(
                 when {
-                    currentFilter != null -> "Try another category, or add one here."
-                    scope == TaskScope.UPCOMING -> "Add a task with a future due date and it will show up here."
-                    else -> "Keep your plan small, calm, and intentional."
+                    currentFilter != null -> "Try another category or add one below."
+                    scope == TaskScope.UPCOMING -> "Add a task with a future date using the smart bar above."
+                    else -> "Type a reminder above or tap New to add a detailed task."
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
@@ -580,86 +643,85 @@ private fun EmptyFocusCard(scope: TaskScope, currentFilter: String?, onAddTask: 
 }
 
 @Composable
-private fun TaskCard(
+private fun TaskGroupedRow(
     task: TaskEntity,
     onToggle: (Boolean) -> Unit,
     onKeepForTomorrow: () -> Unit,
     onEditReminder: () -> Unit
 ) {
     val semantic = LocalLifeOSSemanticColors.current
-    LifeOSCard(
-        modifier = Modifier.fillMaxWidth(),
-        tint = if (task.isCompleted) semantic.success else Color.Unspecified
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                Modifier
-                    .padding(top = 2.dp)
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(if (task.isCompleted) semantic.success else Color.Transparent)
-                    .then(
-                        if (!task.isCompleted) {
-                            Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        } else Modifier
-                    )
-                    .clickable { onToggle(!task.isCompleted) },
-                contentAlignment = Alignment.Center
-            ) {
-                if (task.isCompleted) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = "Mark incomplete",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                } else {
-                    Box(
-                        Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    task.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (task.isCompleted) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+        Box(
+            Modifier
+                .padding(top = 2.dp)
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(if (task.isCompleted) semantic.success else Color.Transparent)
+                .then(
+                    if (!task.isCompleted) {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                    } else Modifier
                 )
-                if (!task.description.isNullOrBlank()) {
-                    Text(
-                        task.description!!,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                TaskMetaRow(task, onEditReminder)
+                .clickable { onToggle(!task.isCompleted) },
+            contentAlignment = Alignment.Center
+        ) {
+            if (task.isCompleted) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = "Mark incomplete",
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outline)
+                )
             }
-            if (!task.isCompleted) {
-                IconButton(
-                    onClick = onKeepForTomorrow,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "Move to tomorrow",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = if (task.isCompleted) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+            )
+            if (!task.description.isNullOrBlank()) {
+                Text(
+                    task.description!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            TaskMetaRow(task, onEditReminder)
+        }
+        if (!task.isCompleted) {
+            IconButton(
+                onClick = onKeepForTomorrow,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Move to tomorrow",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

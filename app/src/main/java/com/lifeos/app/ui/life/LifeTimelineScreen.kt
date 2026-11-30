@@ -24,11 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.VerticalAlignTop
-import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -89,8 +87,6 @@ fun LifeTimelineScreen(
     onOpenItem: (TimelineItem) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSearch: () -> Unit,
-    isAppLockActive: Boolean = false,
-    onLockClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val locator = LocalServiceLocator.current
@@ -137,15 +133,13 @@ fun LifeTimelineScreen(
                 start = LifeOSSpacing.screenPadding,
                 end = LifeOSSpacing.screenPadding,
                 top = LifeOSSpacing.md,
-                bottom = LifeOSSpacing.fabContentClearance + 24.dp
+                bottom = 28.dp
             )
         ) {
             item(key = "life_header") {
                 LifeTimelineHeader(
                     query = state.query,
                     onQueryChange = viewModel::onQueryChange,
-                    isAppLockActive = isAppLockActive,
-                    onLockClick = onLockClick,
                     onOpenProfile = onOpenProfile,
                     onOpenSearch = onOpenSearch,
                     onPickDate = { showDatePicker = true }
@@ -254,96 +248,47 @@ fun LifeTimelineScreen(
 private fun LifeTimelineHeader(
     query: String,
     onQueryChange: (String) -> Unit,
-    isAppLockActive: Boolean,
-    onLockClick: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSearch: () -> Unit,
     onPickDate: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondary)
-                    )
-                    Text(
-                        DateTimeUtils.formatFullDate(DateTimeUtils.today()).uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
                 Text(
-                    "Life",
+                    "Timeline",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+                Text(
+                    DateTimeUtils.formatFullDate(DateTimeUtils.today()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             LifeOSIconButton(
-                icon = if (isAppLockActive) Icons.Filled.Lock else Icons.Outlined.LockOpen,
-                contentDescription = if (isAppLockActive) "Lock LifeOS now" else "Set up App Lock",
-                onClick = onLockClick,
-                size = 48.dp,
-                tint = if (isAppLockActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("timeline_app_lock_button")
+                icon = Icons.Filled.Search,
+                contentDescription = "Search all records",
+                onClick = onOpenSearch,
+                size = 44.dp
             )
             LifeOSIconButton(
                 icon = Icons.Filled.CalendarMonth,
                 contentDescription = "Jump to a date",
                 onClick = onPickDate,
-                size = 48.dp
+                size = 44.dp
             )
-            ProfileAvatar(size = 48.dp, onClick = onOpenProfile)
+            ProfileAvatar(size = 44.dp, onClick = onOpenProfile)
         }
 
         LifeOSSearchBar(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = "Filter your memories…"
+            placeholder = "Filter timeline memories…"
         )
-
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
-        ) {
-            Text(
-                "CHRONOLOGY · NEWEST FIRST",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.weight(1f))
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                    .clickable(onClick = onOpenSearch)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    "Search all",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
     }
 }
 

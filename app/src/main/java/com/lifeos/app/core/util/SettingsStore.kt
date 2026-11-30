@@ -52,6 +52,7 @@ class SettingsStore(private val context: Context) {
 
     private object Keys {
         val DARK_THEME_ENABLED = booleanPreferencesKey("dark_theme_enabled")
+        val COLOR_PALETTE_KEY = stringPreferencesKey("color_palette_key")
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val AUTO_LOCK_ENABLED = booleanPreferencesKey("auto_lock_enabled")
         val REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
@@ -84,6 +85,7 @@ class SettingsStore(private val context: Context) {
     companion object {
         /** LifeOS App Lock uses exactly this many digits. */
         const val PIN_LENGTH = 4
+        const val DEFAULT_COLOR_PALETTE = "SLATE_COBALT"
 
         private const val MAX_ATTEMPTS = 5
         private const val RECOVERY_MAX_ATTEMPTS = 3
@@ -92,6 +94,8 @@ class SettingsStore(private val context: Context) {
     }
 
     val darkThemeEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.DARK_THEME_ENABLED] ?: false }
+    val colorPaletteKey: Flow<String> = context.dataStore.data.map { it[Keys.COLOR_PALETTE_KEY] ?: DEFAULT_COLOR_PALETTE }
+    val appThemePalette: Flow<String> = colorPaletteKey
     val onboardingComplete: Flow<Boolean> = context.dataStore.data.map { it[Keys.ONBOARDING_COMPLETE] ?: false }
     val autoLockEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_LOCK_ENABLED] ?: true }
     val remindersEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.REMINDERS_ENABLED] ?: true }
@@ -128,6 +132,11 @@ class SettingsStore(private val context: Context) {
     val recoveryQuestion: Flow<String?> = context.dataStore.data.map { it[Keys.RECOVERY_QUESTION] }
 
     suspend fun setDarkThemeEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.DARK_THEME_ENABLED] = enabled }
+    suspend fun setAppThemePalette(paletteKey: String) = setColorPaletteKey(paletteKey)
+
+    suspend fun setColorPaletteKey(key: String) = context.dataStore.edit {
+        it[Keys.COLOR_PALETTE_KEY] = key.ifBlank { DEFAULT_COLOR_PALETTE }
+    }
 
     suspend fun setOnboardingComplete(complete: Boolean) = context.dataStore.edit { it[Keys.ONBOARDING_COMPLETE] = complete }
     suspend fun setAutoLockEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.AUTO_LOCK_ENABLED] = enabled }

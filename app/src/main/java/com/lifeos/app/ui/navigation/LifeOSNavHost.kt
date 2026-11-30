@@ -25,28 +25,24 @@ import com.lifeos.app.ui.components.LifeOSBottomBar
 import com.lifeos.app.ui.capture.AudioPlayerScreen
 import com.lifeos.app.ui.capture.AudioRecorderScreen
 import com.lifeos.app.ui.capture.CaptureHubScreen
-import com.lifeos.app.ui.diary.DiaryCalendarScreen
-import com.lifeos.app.ui.diary.DiaryCalendarViewModel
-import com.lifeos.app.ui.diary.DiaryDetailScreen
-import com.lifeos.app.ui.diary.DiaryHomeScreen2
-import com.lifeos.app.ui.diary.DiaryInsightsScreen
-import com.lifeos.app.ui.diary.DiaryInsightsViewModel
-import com.lifeos.app.ui.diary.DiarySearchScreen
-import com.lifeos.app.ui.diary.DiarySearchViewModel
-import com.lifeos.app.ui.diary.DiaryTheme
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.lifeos.app.core.di.LambdaViewModelFactory
-import com.lifeos.app.core.di.LocalServiceLocator
+import com.lifeos.app.ui.journal.JournalCalendarScreen
+import com.lifeos.app.ui.journal.JournalDetailScreen
+import com.lifeos.app.ui.journal.JournalHomeScreen
+import com.lifeos.app.ui.journal.JournalInsightsScreen
+import com.lifeos.app.ui.journal.JournalSearchScreen
+import com.lifeos.app.ui.journal.JournalTheme
+import com.lifeos.app.ui.ai.AiAction
+import com.lifeos.app.ui.ai.AiAssistantScreen
+import com.lifeos.app.ui.applock.VaultSetupScreen
 import com.lifeos.app.ui.expenses.ExpensesScreen
-import com.lifeos.app.ui.habits.HabitDetailScreen
-import com.lifeos.app.ui.habits.HabitEditorScreen
-import com.lifeos.app.ui.habits.HabitsScreen
+import com.lifeos.app.ui.home.EveningWindDownScreen
 import com.lifeos.app.ui.home.HomeScreen
 import com.lifeos.app.ui.life.LifeTimelineScreen
 import com.lifeos.app.ui.profile.ProfileScreen
+import com.lifeos.app.ui.rituals.RitualDetailScreen
+import com.lifeos.app.ui.rituals.RitualEditorScreen
+import com.lifeos.app.ui.rituals.RitualsHomeScreen
 import com.lifeos.app.ui.search.GlobalSearchScreen
-import com.lifeos.app.ui.security.AppLockSetupScreen
 import com.lifeos.app.ui.settings.SettingsScreen
 import com.lifeos.app.ui.snap.SnapScreen
 import com.lifeos.app.ui.snap.SnapViewerScreen
@@ -56,7 +52,7 @@ import com.lifeos.app.ui.tasks.TasksScreen
  * Whether the full-screen composer (New / Edit Memory) currently has the window.
  *
  * The composer is rendered as an in-place branch *inside* a destination
- * ([com.lifeos.app.ui.diary.DiaryHomeScreen2] and DiaryDetailScreen swap it in place),
+ * ([com.lifeos.app.ui.journal.JournalHomeScreen] and [com.lifeos.app.ui.journal.JournalDetailScreen] swap it in place),
  * so `LifeOSNavHost` can see the route but never "is the composer open". Without
  * this holder the bottom bar could only be hidden while the keyboard happened to
  * be up, which is why the editor competed with the navigation and lost ~100dp of
@@ -111,13 +107,6 @@ fun LifeOSNavHost(
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val handleAppLockAction: () -> Unit = {
-        if (isAppLockActive) {
-            onLockNow()
-        } else {
-            navController.navigate(Screen.AppLockSetup.route) { launchSingleTop = true }
-        }
-    }
 
     LaunchedEffect(pendingShortcut) {
         val shortcut = pendingShortcut ?: return@LaunchedEffect
@@ -191,27 +180,24 @@ fun LifeOSNavHost(
                     composable(Screen.Home.route) {
                         HomeScreen(
                             onOpenTasks = { navController.navigate(Screen.Tasks.route) { launchSingleTop = true } },
-                            onOpenHabits = { navController.navigate(Screen.Habits.route) { launchSingleTop = true } },
-                            onOpenExpenses = { navController.navigate(Screen.Expenses.route) { launchSingleTop = true } },
+                            onOpenHabits = { navController.switchTab(Screen.Habits.route) },
                             onOpenDiary = { navController.navigate(Screen.Diary.route) { launchSingleTop = true } },
-                            onOpenTimeline = { navController.switchTab(Screen.Life.route) },
-                            onOpenProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
-                            onOpenSnap = { navController.navigate(Screen.Snap.route) { launchSingleTop = true } },
-                            onOpenTimelineItem = { item ->
-                                navController.navigate(routeForTimelineItem(item)) { launchSingleTop = true }
+                            onOpenDiaryEntry = { entryId ->
+                                navController.navigate(Screen.DiaryDetail.createRoute(entryId)) { launchSingleTop = true }
                             },
+                            onOpenProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
                             onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } },
                             onOpenTranscribe = { navController.navigate(Screen.AudioTranscribe.route) { launchSingleTop = true } },
-                            isAppLockActive = isAppLockActive,
-                            onLockClick = handleAppLockAction
+                            onOpenAiCompanion = { prompt ->
+                                navController.navigate(Screen.AiCompanion.createRoute(prompt)) { launchSingleTop = true }
+                            },
+                            onOpenWindDown = {
+                                navController.navigate(Screen.WindDown.route) { launchSingleTop = true }
+                            }
                         )
                     }
 
                     // ---- Primary tabs ------------------------------------------
-                    // Home · Expenses · (Capture) · Habits · Life. Notes used to
-                    // hold the second slot; the module is retired and Expenses
-                    // took the place it left, so the tab now opens the real
-                    // Expenses screen rather than pushing it on top of Home.
                     composable(Screen.Expenses.route) {
                         ExpensesScreen()
                     }
@@ -221,21 +207,19 @@ fun LifeOSNavHost(
                                 navController.navigate(routeForTimelineItem(item)) { launchSingleTop = true }
                             },
                             onOpenProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
-                            onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } },
-                            isAppLockActive = isAppLockActive,
-                            onLockClick = handleAppLockAction
+                            onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } }
                         )
                     }
                     // Habits is a permanent root tab. Detail and editor stack
                     // above it outside the graph so Back returns with the tab's
                     // selected date and scroll state intact.
                     composable(Screen.Habits.route) {
-                        HabitsScreen(
+                        RitualsHomeScreen(
                             onOpenHabit = { habitId ->
                                 navController.navigate(Screen.HabitDetail.createRoute(habitId)) { launchSingleTop = true }
                             },
-                            onAddHabit = { wizard ->
-                                navController.navigate(Screen.HabitEditor.createRoute(wizard = wizard)) { launchSingleTop = true }
+                            onAddHabit = {
+                                navController.navigate(Screen.HabitEditor.createRoute(wizard = false)) { launchSingleTop = true }
                             },
                             onEditHabit = { habitId ->
                                 navController.navigate(Screen.HabitEditor.createRoute(habitId = habitId)) { launchSingleTop = true }
@@ -244,17 +228,21 @@ fun LifeOSNavHost(
                     }
                 }
 
-                // Profile left the bottom bar but remains a first-class stacked
-                // destination, reachable from the Home avatar and Settings.
+                // Profile holds the App Lock option, Backup, Settings, and About.
                 composable(Screen.Profile.route) {
                     ProfileScreen(
+                        onBack = { navController.popBackStack() },
                         onOpenSettings = { navController.navigate(Screen.Settings.route) { launchSingleTop = true } },
-                        onOpenAppLock = { navController.navigate(Screen.AppLockSetup.route) { launchSingleTop = true } }
+                        onOpenAppLock = { navController.navigate(Screen.AppLockSetup.route) { launchSingleTop = true } },
+                        isAppLockActive = isAppLockActive,
+                        onLockNow = onLockNow
                     )
                 }
 
                 // ---- Track modules (stacked above the tabs) ----------------
-                composable(Screen.Tasks.route) { TasksScreen() }
+                composable(Screen.Tasks.route) {
+                    TasksScreen(onBack = { navController.popBackStack() })
+                }
 
                 // The literal editor route MUST be declared before
                 // `habits/{habitId}`, otherwise the detail pattern would swallow it.
@@ -266,10 +254,8 @@ fun LifeOSNavHost(
                     )
                 ) { entry ->
                     val habitId = entry.arguments?.getString("habitId").orEmpty().takeIf { it.isNotBlank() }
-                    val wizard = entry.arguments?.getBoolean("wizard") ?: false
-                    HabitEditorScreen(
+                    RitualEditorScreen(
                         habitId = habitId,
-                        startWithWizard = wizard,
                         onBack = { navController.popBackStack() },
                         onSaved = { navController.popBackStack() }
                     )
@@ -332,7 +318,7 @@ fun LifeOSNavHost(
                     arguments = listOf(navArgument("habitId") { type = NavType.StringType })
                 ) { entry ->
                     val habitId = entry.arguments?.getString("habitId").orEmpty()
-                    HabitDetailScreen(
+                    RitualDetailScreen(
                         habitId = habitId,
                         onBack = { navController.popBackStack() },
                         onEdit = {
@@ -343,10 +329,12 @@ fun LifeOSNavHost(
                     )
                 }
                 composable(Screen.Diary.route) {
-                    DiaryTheme {
-                        DiaryHomeScreen2(
+                    JournalTheme {
+                        JournalHomeScreen(
                             onBack = { navController.popBackStack() },
-                            onOpenEntry = { entryId -> navController.navigate(Screen.DiaryDetail.createRoute(entryId)) { launchSingleTop = true } },
+                            onOpenEntry = { entryId ->
+                                navController.navigate(Screen.DiaryDetail.createRoute(entryId)) { launchSingleTop = true }
+                            },
                             onOpenSearch = { navController.navigate(Screen.DiarySearch.route) { launchSingleTop = true } },
                             onOpenCalendar = { navController.navigate(Screen.DiaryCalendar.route) { launchSingleTop = true } },
                             onOpenInsights = { navController.navigate(Screen.DiaryInsights.route) { launchSingleTop = true } }
@@ -354,28 +342,9 @@ fun LifeOSNavHost(
                     }
                 }
 
-                // Each of these owns its own ViewModel, created through the same
-                // manual ServiceLocator as every other screen. Reading the locator
-                // inside the destination's own composable (rather than hoisting
-                // the ViewModels up here) is what scopes them to the back-stack
-                // entry: popping the screen discards its state, which is what you
-                // want of a search — leaving would not expect the old query to be
-                // sitting there when you came back.
                 composable(Screen.DiarySearch.route) {
-                    val locator = LocalServiceLocator.current
-                    val searchViewModel: DiarySearchViewModel = viewModel(
-                        factory = LambdaViewModelFactory {
-                            DiarySearchViewModel(locator.searchDiaryEntriesUseCase)
-                        }
-                    )
-                    val searchState by searchViewModel.state.collectAsStateWithLifecycle()
-                    DiaryTheme {
-                        DiarySearchScreen(
-                            state = searchState,
-                            onQueryChange = searchViewModel::onQueryChange,
-                            onMoodFilterChange = searchViewModel::onMoodFilterChange,
-                            onSubmit = searchViewModel::onSubmit,
-                            onClearQuery = searchViewModel::onClearQuery,
+                    JournalTheme {
+                        JournalSearchScreen(
                             onBack = { navController.popBackStack() },
                             onOpenEntry = { entryId ->
                                 navController.navigate(Screen.DiaryDetail.createRoute(entryId)) { launchSingleTop = true }
@@ -385,19 +354,8 @@ fun LifeOSNavHost(
                 }
 
                 composable(Screen.DiaryCalendar.route) {
-                    val locator = LocalServiceLocator.current
-                    val calendarViewModel: DiaryCalendarViewModel = viewModel(
-                        factory = LambdaViewModelFactory {
-                            DiaryCalendarViewModel(locator.getDiaryCalendarUseCase)
-                        }
-                    )
-                    val calendarState by calendarViewModel.state.collectAsStateWithLifecycle()
-                    DiaryTheme {
-                        DiaryCalendarScreen(
-                            state = calendarState,
-                            onSelectDay = calendarViewModel::selectDay,
-                            onPreviousMonth = calendarViewModel::previousMonth,
-                            onNextMonth = calendarViewModel::nextMonth,
+                    JournalTheme {
+                        JournalCalendarScreen(
                             onBack = { navController.popBackStack() },
                             onOpenEntry = { entryId ->
                                 navController.navigate(Screen.DiaryDetail.createRoute(entryId)) { launchSingleTop = true }
@@ -407,28 +365,20 @@ fun LifeOSNavHost(
                 }
 
                 composable(Screen.DiaryInsights.route) {
-                    val locator = LocalServiceLocator.current
-                    val insightsViewModel: DiaryInsightsViewModel = viewModel(
-                        factory = LambdaViewModelFactory {
-                            DiaryInsightsViewModel(locator.getDiaryInsightsUseCase)
-                        }
-                    )
-                    val insightsState by insightsViewModel.state.collectAsStateWithLifecycle()
-                    DiaryTheme {
-                        DiaryInsightsScreen(
-                            state = insightsState,
-                            onBack = { navController.popBackStack() },
-                            onReload = insightsViewModel::reload
+                    JournalTheme {
+                        JournalInsightsScreen(
+                            onBack = { navController.popBackStack() }
                         )
                     }
                 }
+
                 composable(
                     Screen.DiaryDetail.route,
                     arguments = listOf(navArgument("entryId") { type = NavType.StringType })
                 ) { entry ->
                     val entryId = entry.arguments?.getString("entryId").orEmpty()
-                    DiaryTheme {
-                        DiaryDetailScreen(
+                    JournalTheme {
+                        JournalDetailScreen(
                             entryId = entryId,
                             onBack = { navController.popBackStack() }
                         )
@@ -442,7 +392,10 @@ fun LifeOSNavHost(
                     )
                 }
                 composable(Screen.AppLockSetup.route) {
-                    AppLockSetupScreen(onBack = { navController.popBackStack() })
+                    VaultSetupScreen(
+                        onBack = { navController.popBackStack() },
+                        onLockNow = onLockNow
+                    )
                 }
                 composable(Screen.Snap.route) {
                     SnapScreen(
@@ -462,7 +415,38 @@ fun LifeOSNavHost(
                     val captureId = entry.arguments?.getString("captureId").orEmpty()
                     SnapViewerScreen(captureId = captureId, onBack = { navController.popBackStack() })
                 }
+                composable(
+                    Screen.AiCompanion.route,
+                    arguments = listOf(navArgument("prompt") { type = NavType.StringType; defaultValue = "" })
+                ) { entry ->
+                    val rawPrompt = entry.arguments?.getString("prompt").orEmpty()
+                    val decodedPrompt = rememberDecodedPrompt(rawPrompt)
+                    AiAssistantScreen(
+                        onBack = { navController.popBackStack() },
+                        initialPrompt = decodedPrompt,
+                        onAction = { action ->
+                            when (action) {
+                                AiAction.TASKS -> navController.navigate(Screen.Tasks.route) { launchSingleTop = true }
+                                AiAction.HABITS -> navController.switchTab(Screen.Habits.route)
+                                AiAction.DIARY -> navController.navigate(Screen.Diary.route) { launchSingleTop = true }
+                                AiAction.EXPENSES -> navController.switchTab(Screen.Expenses.route)
+                                AiAction.LIFE -> navController.switchTab(Screen.Life.route)
+                                AiAction.SEARCH -> navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true }
+                            }
+                        }
+                    )
+                }
+                composable(Screen.WindDown.route) {
+                    EveningWindDownScreen(
+                        onClose = { navController.popBackStack() }
+                    )
+                }
             }
         }
     }
+}
+
+private fun rememberDecodedPrompt(raw: String): String? {
+    if (raw.isBlank()) return null
+    return runCatching { android.net.Uri.decode(raw) }.getOrDefault(raw).takeIf { it.isNotBlank() }
 }

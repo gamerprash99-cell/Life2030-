@@ -3,6 +3,7 @@ package com.lifeos.app.core.di
 import android.content.Context
 import com.lifeos.app.core.ai.AudioTranscriber
 import com.lifeos.app.core.ai.FirebaseAudioTranscriptionService
+import com.lifeos.app.core.ai.HybridAiCompanionService
 import com.lifeos.app.core.location.DeviceLocationProvider
 import com.lifeos.app.core.media.VoiceAudioPlayer
 import com.lifeos.app.core.util.SettingsStore
@@ -25,6 +26,7 @@ import com.lifeos.app.domain.usecase.CaptureTransactionUseCase
 import com.lifeos.app.domain.usecase.GetDiaryCalendarUseCase
 import com.lifeos.app.domain.usecase.GetDiaryInsightsUseCase
 import com.lifeos.app.domain.usecase.GetHomeSummaryUseCase
+import com.lifeos.app.domain.usecase.GetOnThisDayMemoryUseCase
 import com.lifeos.app.domain.usecase.SearchDiaryEntriesUseCase
 
 /**
@@ -201,6 +203,16 @@ class ServiceLocator private constructor(context: Context) {
     /** Gemini audio transcription backed by Firebase AI Logic (`gemini-3.5-transcribe`). */
     val audioTranscriber: AudioTranscriber by lazy {
         FirebaseAudioTranscriptionService()
+    }
+
+    /** Hybrid Gemini AI (`gemini-3.8-flash`) + offline fallback companion & diary co-pilot. */
+    val hybridAiCompanionService: HybridAiCompanionService by lazy {
+        HybridAiCompanionService()
+    }
+
+    /** Private "On This Day" memory flashback selector over local diary entries. */
+    val getOnThisDayMemoryUseCase: GetOnThisDayMemoryUseCase by lazy {
+        GetOnThisDayMemoryUseCase(diaryRepository)
     }
 
     companion object {

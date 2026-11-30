@@ -37,7 +37,9 @@ private val ROUTES_WITHOUT_BOTTOM_BAR = setOf(
     Screen.AudioCapture.route,
     Screen.AudioTranscribe.route,
     Screen.HabitEditor.route,
-    Screen.GlobalSearch.route
+    Screen.GlobalSearch.route,
+    Screen.AiCompanion.route,
+    Screen.WindDown.route
 )
 
 /**
@@ -54,7 +56,9 @@ private val ROUTES_OWNING_BOTTOM_INSET = setOf(
     Screen.HabitEditor.route,
     Screen.Capture.route,
     Screen.AudioCapture.route,
-    Screen.AudioTranscribe.route
+    Screen.AudioTranscribe.route,
+    Screen.AiCompanion.route,
+    Screen.WindDown.route
 )
 
 /**
@@ -67,7 +71,9 @@ private val ROUTES_OWNING_BOTTOM_INSET = setOf(
 private val ROUTES_OWNING_TOP_INSET = setOf(
     Screen.Capture.route,
     Screen.AudioCapture.route,
-    Screen.AudioTranscribe.route
+    Screen.AudioTranscribe.route,
+    Screen.AiCompanion.route,
+    Screen.WindDown.route
 )
 
 /**
