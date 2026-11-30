@@ -117,15 +117,15 @@ fun LifeTimelineScreen(
         }
     }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = LifeOSSpacing.screenPadding,
                 end = LifeOSSpacing.screenPadding,
-                top = LifeOSSpacing.sm,
-                bottom = LifeOSSpacing.xxxl
+                top = LifeOSSpacing.md,
+                bottom = LifeOSSpacing.fabContentClearance + 24.dp
             )
         ) {
             item(key = "life_header") {
@@ -233,32 +233,46 @@ private fun LifeTimelineHeader(
     onPickDate: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondary)
+                    )
+                    Text(
+                        DateTimeUtils.formatFullDate(DateTimeUtils.today()).uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
                 Text(
                     "Life",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Text(
-                    DateTimeUtils.formatFullDate(DateTimeUtils.today()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             LifeOSIconButton(
                 icon = Icons.Filled.CalendarMonth,
                 contentDescription = "Jump to a date",
-                onClick = onPickDate
+                onClick = onPickDate,
+                size = 48.dp
             )
-            Spacer(Modifier.size(LifeOSSpacing.xs))
-            ProfileAvatar(size = 40.dp, onClick = onOpenProfile)
+            ProfileAvatar(size = 48.dp, onClick = onOpenProfile)
         }
 
         LifeOSSearchBar(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = "Filter your timeline…"
+            placeholder = "Filter your memories…"
         )
 
         Row(
@@ -267,7 +281,7 @@ private fun LifeTimelineHeader(
             horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
         ) {
             Text(
-                "MEMORIES, NEWEST FIRST",
+                "CHRONOLOGY · NEWEST FIRST",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -275,19 +289,20 @@ private fun LifeTimelineHeader(
             Row(
                 Modifier
                     .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
                     .clickable(onClick = onOpenSearch)
-                    .padding(horizontal = LifeOSSpacing.xs, vertical = LifeOSSpacing.xs),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.xs)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
                     Icons.Filled.Search,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    "Search everything",
+                    "Search all",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )

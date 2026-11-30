@@ -4,18 +4,19 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Lock
@@ -23,14 +24,13 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -44,14 +44,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.lifeos.app.R
 import com.lifeos.app.BuildConfig
+import com.lifeos.app.R
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
 import com.lifeos.app.core.reminders.ReminderScheduler
@@ -64,9 +65,12 @@ import com.lifeos.app.core.util.SettingsStore
 import com.lifeos.app.core.util.rememberPermissionState
 import com.lifeos.app.data.repository.BackupRepository
 import com.lifeos.app.ui.components.LifeOSCard
+import com.lifeos.app.ui.components.LifeOSIconBadge
+import com.lifeos.app.ui.components.LifeOSPill
+import com.lifeos.app.ui.components.LifeOSPrimaryButton
+import com.lifeos.app.ui.components.LifeOSSecondaryButton
 import com.lifeos.app.ui.components.LifeOSSectionHeader
 import com.lifeos.app.ui.components.LifeOSTopBar
-import com.lifeos.app.ui.theme.LifeOSAccentLavender
 import com.lifeos.app.ui.theme.LifeOSSpacing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -174,60 +178,107 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
     // The host LifeOSNavHost Scaffold already applied the status bar and bottom
     // navigation insets; a nested `systemBars` request pushed the header down and
     // the last row up by those insets twice.
-    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
         Column(
-            Modifier.fillMaxWidth().padding(padding).verticalScroll(rememberScrollState()),
+            Modifier
+                .fillMaxWidth()
+                .padding(padding)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             LifeOSTopBar("Settings & Security", "Preferences, authentication and local privacy", onBack = onBack)
-            Column(Modifier.padding(horizontal = LifeOSSpacing.screenPadding), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                LifeOSCard(Modifier.fillMaxWidth(), tint = LifeOSAccentLavender) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
-                            Icon(Icons.Filled.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(12.dp))
-                        }
-                        Column(Modifier.padding(start = 12.dp)) {
-                            Text("Zero cloud telemetry", style = MaterialTheme.typography.titleMedium)
-                            Text("LifeOS data stays on your device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                Modifier.padding(horizontal = LifeOSSpacing.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                LifeOSCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = MaterialTheme.colorScheme.primary
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        LifeOSIconBadge(
+                            icon = Icons.Filled.PrivacyTip,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            size = 46.dp
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "Zero cloud telemetry",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "Encrypted at rest. Every note, expense, and memory stays exclusively on your device.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
 
                 LifeOSSectionHeader("Security")
                 SettingsRow(
-                    Icons.Filled.Lock,
-                    "App Lock",
-                    if (appLockType == AppLockType.PIN) "Secure LifeOS PIN" else "Off",
-                    onOpenAppLockSetup
+                    icon = Icons.Filled.Lock,
+                    accent = MaterialTheme.colorScheme.primary,
+                    title = "App Lock",
+                    subtitle = if (appLockType == AppLockType.PIN) "4-digit LifeOS PIN active" else "Off",
+                    testTag = "settings_app_lock_row",
+                    onClick = onOpenAppLockSetup
                 )
                 LifeOSCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SettingsIcon(Icons.Filled.Lock)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SettingsIcon(Icons.Filled.Lock, MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Auto-lock", style = MaterialTheme.typography.titleMedium)
-                            Text("Require your PIN after LifeOS sits in the background.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Require your PIN after LifeOS sits in the background.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(
                             checked = autoLockEnabled,
                             onCheckedChange = vm::setAutoLockEnabled,
-                            enabled = appLockType == AppLockType.PIN
+                            enabled = appLockType == AppLockType.PIN,
+                            modifier = Modifier.testTag("settings_auto_lock_switch")
                         )
                     }
                 }
 
                 LifeOSSectionHeader("Appearance")
                 LifeOSCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SettingsIcon(Icons.Filled.Palette)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text("Slate Night", style = MaterialTheme.typography.titleMedium)
-                            Text(if (darkTheme) "Dark theme enabled" else "Lavender Day Calm", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SettingsIcon(Icons.Filled.Palette, MaterialTheme.colorScheme.secondary)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Dark Appearance", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (darkTheme) "Obsidian Forest enabled" else "Warm Alabaster Day",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Switch(checked = darkTheme, onCheckedChange = vm::setDarkThemeEnabled)
+                        Switch(
+                            checked = darkTheme,
+                            onCheckedChange = vm::setDarkThemeEnabled,
+                            modifier = Modifier.testTag("settings_dark_theme_switch")
+                        )
                     }
                 }
 
-                LifeOSSectionHeader("Notifications / Reminders")
+                LifeOSSectionHeader("Notifications & Reminders")
                 RemindersCard(enabled = remindersEnabled, onToggle = vm::setRemindersEnabled)
                 ExactAlarmsRemindersRow()
                 AutoCaptureCard(
@@ -241,53 +292,133 @@ fun SettingsScreen(onOpenAppLockSetup: () -> Unit, onBack: () -> Unit = {}) {
 
                 LifeOSSectionHeader("Backup & Local Storage")
                 LifeOSCard(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SettingsIcon(Icons.Filled.Backup)
-                            Column(Modifier.padding(start = 12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SettingsIcon(Icons.Filled.Backup, MaterialTheme.colorScheme.tertiary)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("LifeOS snapshot", style = MaterialTheme.typography.titleMedium)
-                                Text("Export and restore through Android Storage Access Framework.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "Export and restore through Android Storage Access Framework.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
-                        Button(onClick = { vm.exportBackup(context.filesDir) }, modifier = Modifier.fillMaxWidth()) { Text("Export LifeOS backup") }
-                        TextButton(onClick = { restoreLauncher.launch(arrayOf("application/json")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore LifeOS backup") }
+                        LifeOSPrimaryButton(
+                            text = "Export LifeOS backup",
+                            icon = Icons.Filled.Backup,
+                            onClick = { vm.exportBackup(context.filesDir) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_export_backup_button")
+                        )
+                        LifeOSSecondaryButton(
+                            text = "Restore LifeOS backup",
+                            icon = Icons.Filled.Restore,
+                            onClick = { restoreLauncher.launch(arrayOf("application/json")) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_restore_backup_button")
+                        )
                         if (exported != null) {
-                            TextButton(onClick = {
-                                val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", exported!!)
-                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, "Share LifeOS backup"))
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Share exported backup") }
+                            LifeOSSecondaryButton(
+                                text = "Share exported backup",
+                                icon = Icons.Filled.Share,
+                                onClick = {
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        exported!!
+                                    )
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "application/json"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            },
+                                            "Share LifeOS backup"
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_share_backup_button")
+                            )
                         }
-                        Text("Exports are plaintext JSON — only share them with people you trust. Restores are validated against the current format.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Text(
+                            "Exports are plaintext JSON — only share them with people you trust. Restores are validated against the current format.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        status?.let {
+                            LifeOSPill(text = it, tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
 
                 LifeOSSectionHeader("About")
-                Text("LifeOS · Offline-first · Private by default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 18.dp))
+                Text(
+                    "LifeOS ${BuildConfig.VERSION_NAME} · Offline-first · Private by default",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: (() -> Unit)? = null) {
-    LifeOSCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingsIcon(icon)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+private fun SettingsRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: (() -> Unit)? = null,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    testTag: String? = null
+) {
+    LifeOSCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        onClick = onClick
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SettingsIcon(icon, accent)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (onClick != null) Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (onClick != null) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SettingsIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Box(Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)).padding(10.dp)) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-    }
+private fun SettingsIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color = MaterialTheme.colorScheme.primary
+) {
+    LifeOSIconBadge(
+        icon = icon,
+        contentDescription = null,
+        tint = accent,
+        size = 42.dp
+    )
 }
 
 @Composable

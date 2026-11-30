@@ -1,16 +1,20 @@
 package com.lifeos.app.ui.search
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
@@ -23,13 +27,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
@@ -38,10 +44,13 @@ import com.lifeos.app.data.db.entities.DiaryEntity
 import com.lifeos.app.data.repository.CaptureRepository
 import com.lifeos.app.data.repository.DiaryRepository
 import com.lifeos.app.ui.components.LifeOSEmptyState
+import com.lifeos.app.ui.components.LifeOSIconBadge
 import com.lifeos.app.ui.components.LifeOSIconButton
+import com.lifeos.app.ui.components.LifeOSPill
 import com.lifeos.app.ui.components.LifeOSSearchBar
-import com.lifeos.app.ui.components.LifeOSSurface
 import com.lifeos.app.ui.components.LifeOSSkeletonList
+import com.lifeos.app.ui.components.LifeOSSurface
+import com.lifeos.app.ui.theme.LifeOSMonoFamily
 import com.lifeos.app.ui.theme.LifeOSSpacing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -137,17 +146,35 @@ fun GlobalSearchScreen(
         verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)) {
-                LifeOSIconButton(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", onClick = onBack)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+            ) {
+                LifeOSIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    onClick = onBack,
+                    modifier = Modifier.testTag("search_back_button")
+                )
                 Column(Modifier.weight(1f)) {
-                    Text("Search", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                    Text(
+                        "Search",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
                     if (state.searched && !state.loading) {
                         Text(
-                            "${state.total} result${if (state.total == 1) "" else "s"}",
+                            "${state.total} result${if (state.total == 1) "" else "s"} across your archive",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                if (state.searched && !state.loading && state.total > 0) {
+                    LifeOSPill(
+                        text = "${state.total}",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -155,8 +182,9 @@ fun GlobalSearchScreen(
             LifeOSSearchBar(
                 value = state.query,
                 onValueChange = viewModel::onQueryChange,
-                placeholder = "Diary, memories…",
-                leadingIcon = Icons.Filled.Search
+                placeholder = "Search diary entries & memories…",
+                leadingIcon = Icons.Filled.Search,
+                modifier = Modifier.testTag("global_search_input")
             )
         }
 
@@ -164,25 +192,32 @@ fun GlobalSearchScreen(
             state.query.isBlank() -> item {
                 LifeOSEmptyState(
                     icon = Icons.Filled.Search,
-                    title = "Search everything",
-                    body = "One field across your diary, photos, videos and voice recordings."
+                    title = "Search your archive",
+                    body = "Instant offline search across your diary entries, photos, videos, and voice notes."
                 )
             }
             state.loading -> item { LifeOSSkeletonList(rows = 4) }
             state.total == 0 -> item {
                 LifeOSEmptyState(
                     icon = Icons.Filled.Search,
-                    title = "No matches",
-                    body = "Nothing stored matches “${state.query}”."
+                    title = "No matches found",
+                    body = "Nothing stored locally matches “${state.query}”."
                 )
             }
             else -> {
                 if (state.diary.isNotEmpty()) {
-                    item { SearchGroupHeader("Diary", state.diary.size) }
+                    item {
+                        SearchGroupHeader(
+                            title = "Diary",
+                            count = state.diary.size,
+                            accent = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     items(state.diary, key = { "d" + it.id }) { entry ->
                         ResultRow(
                             icon = Icons.Filled.Book,
-                            title = entry.title?.takeIf { it.isNotBlank() } ?: "Memory",
+                            accent = MaterialTheme.colorScheme.primary,
+                            title = entry.title?.takeIf { it.isNotBlank() } ?: "Journal Entry",
                             subtitle = entry.content.trim().take(140),
                             leading = formatDate(entry.dateEpochDay),
                             onClick = { onOpenDiary(entry.id) }
@@ -190,10 +225,17 @@ fun GlobalSearchScreen(
                     }
                 }
                 if (state.captures.isNotEmpty()) {
-                    item { SearchGroupHeader("Memories", state.captures.size) }
+                    item {
+                        SearchGroupHeader(
+                            title = "Memories",
+                            count = state.captures.size,
+                            accent = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                     items(state.captures, key = { "c" + it.id }) { capture ->
                         ResultRow(
                             icon = Icons.Filled.PhotoCamera,
+                            accent = MaterialTheme.colorScheme.secondary,
                             title = capture.text?.takeIf { it.isNotBlank() } ?: capture.type.lowercase().replaceFirstChar { it.uppercase() },
                             subtitle = capture.placeLabel ?: capture.moodKey ?: capture.type.lowercase(),
                             onClick = { onOpenCapture(capture.id) }
@@ -206,31 +248,88 @@ fun GlobalSearchScreen(
 }
 
 @Composable
-private fun SearchGroupHeader(title: String, count: Int) {
-    Row(Modifier.fillMaxWidth().padding(top = LifeOSSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        Text("  ·  $count", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SearchGroupHeader(title: String, count: Int, accent: Color) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = LifeOSSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(accent)
+        )
+        Text(
+            title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = accent
+        )
+        Text(
+            "· $count",
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
 private fun ResultRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
     leading: String? = null
 ) {
-    LifeOSSurface(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(LifeOSSpacing.lg)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 2.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    LifeOSSurface(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        contentPadding = PaddingValues(LifeOSSpacing.md)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
+        ) {
+            LifeOSIconBadge(
+                icon = icon,
+                contentDescription = null,
+                tint = accent,
+                size = 42.dp
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (subtitle.isNotBlank()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-            leading?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            leading?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

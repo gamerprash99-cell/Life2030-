@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -41,13 +40,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lifeos.app.ui.theme.LifeOSElevation
+import com.lifeos.app.ui.theme.LifeOSMonoFamily
 import com.lifeos.app.ui.theme.LifeOSRadius
 import com.lifeos.app.ui.theme.LifeOSSpacing
 import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
@@ -55,21 +55,6 @@ import com.lifeos.app.ui.theme.PrismCoral
 import com.lifeos.app.ui.theme.PrismIndigo
 import com.lifeos.app.ui.theme.PrismSky
 
-// ===========================================================================
-// LifeOS component kit (v2)
-//
-// Thin, token-driven building blocks every screen composes from. They all ride
-// the Lumen matte material, so a screen built from them
-// is automatically consistent with the rest of the app. Nothing here reads a
-// raw hex or a magic dp — colour comes from the theme and spacing from
-// [LifeOSSpacing].
-// ===========================================================================
-
-/**
- * The standard content surface — a matte sheet with the app's card radius and
- * comfortable padding. This is the single building block screens use for
- * grouped content, so "a card" looks the same everywhere.
- */
 @Composable
 fun LifeOSSurface(
     modifier: Modifier = Modifier,
@@ -87,11 +72,6 @@ fun LifeOSSurface(
     ) { content() }
 }
 
-/**
- * The large header that leads a root screen. One thing leads each screen, and
- * on root screens that thing is this: a small eyebrow (e.g. the date), a large
- * title, an optional subtitle, and a row of trailing actions.
- */
 @Composable
 fun LifeOSScreenHeader(
     title: String,
@@ -101,16 +81,30 @@ fun LifeOSScreenHeader(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = LifeOSSpacing.screenPadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
+        ) {
             Column(Modifier.weight(1f)) {
                 eyebrow?.let {
-                    Text(
-                        it.uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondary)
+                        )
+                        Text(
+                            it.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Spacer(Modifier.height(LifeOSSpacing.xs))
                 }
                 Text(
@@ -129,12 +123,15 @@ fun LifeOSScreenHeader(
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.xs),
+                content = actions
+            )
         }
     }
 }
 
-/** A section label that introduces a block of content, with an optional action. */
 @Composable
 fun LifeOSSectionTitle(
     title: String,
@@ -144,16 +141,13 @@ fun LifeOSSectionTitle(
 ) {
     Row(
         modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
     ) {
         Text(
             title,
-            // Serif: a section title is the app speaking, so it carries the
-            // display voice rather than the sans used for the content beneath.
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
-            // Weight, not a spacer, so a long title ellipsises instead of
-            // pushing the action off the edge.
             modifier = Modifier.weight(1f),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -164,16 +158,16 @@ fun LifeOSSectionTitle(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 32.dp)
+                    .defaultMinSize(minHeight = 36.dp)
                     .clip(RoundedCornerShape(LifeOSRadius.pill))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
     }
 }
 
-/** A rounded squircle holding a single icon, tinted by [tint]. */
 @Composable
 fun LifeOSIconBadge(
     icon: ImageVector,
@@ -182,22 +176,23 @@ fun LifeOSIconBadge(
     tint: Color = MaterialTheme.colorScheme.primary,
     size: Dp = 44.dp
 ) {
+    val shape = RoundedCornerShape(LifeOSRadius.medium)
     Box(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(LifeOSRadius.medium))
+            .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.10f))
+                    listOf(tint.copy(alpha = 0.16f), tint.copy(alpha = 0.08f))
                 )
-            ),
+            )
+            .border(1.dp, tint.copy(alpha = 0.18f), shape),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(size * 0.52f))
+        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(size * 0.50f))
     }
 }
 
-/** A small status pill (e.g. a streak, a category, a delta). */
 @Composable
 fun LifeOSPill(
     text: String,
@@ -205,24 +200,21 @@ fun LifeOSPill(
     tint: Color = MaterialTheme.colorScheme.primary,
     icon: ImageVector? = null
 ) {
+    val shape = RoundedCornerShape(LifeOSRadius.pill)
     Row(
         modifier
-            .clip(RoundedCornerShape(LifeOSRadius.pill))
-            .background(tint.copy(alpha = 0.14f))
+            .clip(shape)
+            .background(tint.copy(alpha = 0.12f))
+            .border(0.75.dp, tint.copy(alpha = 0.22f), shape)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(14.dp)) }
+        icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(13.dp)) }
         Text(text, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
     }
 }
 
-/**
- * A single headline number with a label and optional supporting/delta text.
- * The value is the largest thing in the tile; `emphasize` turns it into the
- * tile's hero by painting it in the brand colour.
- */
 @Composable
 fun LifeOSMetric(
     value: String,
@@ -236,10 +228,10 @@ fun LifeOSMetric(
     Column(modifier) {
         Text(
             value,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = LifeOSMonoFamily),
             color = if (emphasize) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
@@ -262,13 +254,12 @@ fun LifeOSMetric(
     }
 }
 
-/** An animated, brand-gradient linear progress bar with a faint track. */
 @Composable
 fun LifeOSProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    height: Dp = 10.dp
+    height: Dp = 9.dp
 ) {
     val animated by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
@@ -292,13 +283,12 @@ fun LifeOSProgressBar(
     }
 }
 
-/** A circular progress ring with a large centred value — the app's hero gauge. */
 @Composable
 fun LifeOSProgressRing(
     progress: Float,
     modifier: Modifier = Modifier,
     ringSize: Dp = 132.dp,
-    strokeWidth: Dp = 12.dp,
+    strokeWidth: Dp = 11.dp,
     center: @Composable () -> Unit
 ) {
     val animated by animateFloatAsState(
@@ -335,7 +325,6 @@ fun LifeOSProgressRing(
     }
 }
 
-/** The primary, gradient hero button. */
 @Composable
 fun LifeOSPrimaryButton(
     text: String,
@@ -364,8 +353,8 @@ fun LifeOSPrimaryButton(
             .shadow(
                 elevation = if (enabled) LifeOSElevation.raised else 0.dp,
                 shape = shape,
-                ambientColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = LifeOSElevation.shadowAlphaRest),
-                spotColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = LifeOSElevation.shadowAlphaLift)
+                ambientColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = 0.14f),
+                spotColor = PrismIndigo.copy(alpha = 0.24f)
             )
             .clip(shape)
             .background(fill)
@@ -392,7 +381,6 @@ fun LifeOSPrimaryButton(
     }
 }
 
-/** A quieter, glass-outlined button for secondary actions. */
 @Composable
 fun LifeOSSecondaryButton(
     text: String,
@@ -408,7 +396,14 @@ fun LifeOSSecondaryButton(
     Box(
         modifier = modifier
             .scale(scale)
-            .liquidGlass(shape = shape, tint = MaterialTheme.colorScheme.primary, interactive = true, pressed = pressed, elevation = 2.dp)
+            .liquidGlass(
+                shape = shape,
+                tint = MaterialTheme.colorScheme.primary,
+                interactive = true,
+                pressed = pressed,
+                elevation = 2.dp
+            )
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .defaultMinSize(minHeight = LifeOSSpacing.minTouchTarget)
             .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -421,10 +416,6 @@ fun LifeOSSecondaryButton(
     }
 }
 
-/**
- * A large, tappable action tile — a big icon over a label — used by the
- * Capture hub and the Home quick actions. [accent] tints the icon badge.
- */
 @Composable
 fun LifeOSActionTile(
     icon: ImageVector,
@@ -450,8 +441,8 @@ fun LifeOSActionTile(
             .padding(LifeOSSpacing.lg)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
-            LifeOSIconBadge(icon, contentDescription = null, tint = accent, size = 48.dp)
-            Column {
+            LifeOSIconBadge(icon, contentDescription = null, tint = accent, size = 46.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     label,
                     style = MaterialTheme.typography.titleSmall,
@@ -471,10 +462,6 @@ fun LifeOSActionTile(
     }
 }
 
-/**
- * The honest empty state: an icon, a title, a sentence of guidance and one
- * primary action. Never a fabricated counter.
- */
 @Composable
 fun LifeOSEmptyState(
     icon: ImageVector,
@@ -492,12 +479,17 @@ fun LifeOSEmptyState(
         verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
     ) {
         LifeOSIconBadge(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, size = 64.dp)
-        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
         Text(
             body,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = TextAlign.Center
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(LifeOSSpacing.xs))
@@ -506,10 +498,6 @@ fun LifeOSEmptyState(
     }
 }
 
-/**
- * A settings / menu row: leading icon badge, title (+ optional subtitle) and a
- * trailing slot. The whole row is the touch target.
- */
 @Composable
 fun LifeOSListRow(
     title: String,
@@ -527,7 +515,12 @@ fun LifeOSListRow(
             .clip(RoundedCornerShape(LifeOSRadius.large))
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick
+                    )
                 } else Modifier
             )
             .defaultMinSize(minHeight = LifeOSSpacing.minTouchTarget)
@@ -536,7 +529,7 @@ fun LifeOSListRow(
         horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
     ) {
         if (icon != null) LifeOSIconBadge(icon, contentDescription = null, tint = tint, size = 40.dp)
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             subtitle?.let {
                 Text(
@@ -552,7 +545,6 @@ fun LifeOSListRow(
     }
 }
 
-/** A minimal segmented control for switching a period (Week / Month / Year). */
 @Composable
 fun <T> LifeOSSegmentedControl(
     options: List<T>,
@@ -561,11 +553,14 @@ fun <T> LifeOSSegmentedControl(
     modifier: Modifier = Modifier,
     label: (T) -> String = { it.toString() }
 ) {
+    val containerShape = RoundedCornerShape(LifeOSRadius.pill)
+    val semantic = LocalLifeOSSemanticColors.current
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(LifeOSRadius.pill))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            .clip(containerShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+            .border(1.dp, semantic.border, containerShape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -582,10 +577,20 @@ fun <T> LifeOSSegmentedControl(
             Box(
                 Modifier
                     .weight(1f)
+                    .then(
+                        if (isSelected) {
+                            Modifier.shadow(
+                                elevation = 3.dp,
+                                shape = RoundedCornerShape(LifeOSRadius.pill),
+                                ambientColor = semantic.shadow.copy(alpha = 0.12f),
+                                spotColor = semantic.shadow.copy(alpha = 0.16f)
+                            )
+                        } else Modifier
+                    )
                     .clip(RoundedCornerShape(LifeOSRadius.pill))
                     .background(bg)
                     .clickable { onSelect(option) }
-                    .defaultMinSize(minHeight = 36.dp)
+                    .defaultMinSize(minHeight = 40.dp)
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -595,7 +600,6 @@ fun <T> LifeOSSegmentedControl(
     }
 }
 
-/** A hairline divider that adapts to the theme's border colour. */
 @Composable
 fun LifeOSDivider(modifier: Modifier = Modifier) {
     val border = LocalLifeOSSemanticColors.current.border
@@ -607,6 +611,5 @@ fun LifeOSDivider(modifier: Modifier = Modifier) {
     )
 }
 
-/** A thin vertical/horizontal spacer. */
 @Composable
 fun LifeOSGap(size: Dp) = Spacer(Modifier.size(size))

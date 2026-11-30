@@ -1,6 +1,7 @@
 package com.lifeos.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,25 +24,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lifeos.app.domain.usecase.DayCheck
 import java.time.LocalDate
 
-/**
- * The seven-day rhythm strip. Shared by Home and Habits & Routines so both
- * screens render the same [DayCheck] rule from the same composable, rather than
- * each keeping a copy that can drift apart.
- *
- * [dotSize] scales the whole cell with it, so a narrow screen gets a
- * proportionally smaller dot instead of a clipped one, and the weekday letter
- * stays a fixed sibling of the dot rather than a background behind it.
- */
 @Composable
 fun LifeOSWeeklyRhythm(
     days: List<DayCheck>,
     modifier: Modifier = Modifier,
-    dotSize: Dp = 30.dp
+    dotSize: Dp = 32.dp
 ) {
     if (days.isEmpty()) return
     Row(
@@ -56,15 +49,14 @@ fun LifeOSWeeklyRhythm(
         days.forEach { day ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                // The row states the week once for assistive tech; repeating it
-                // seven times as "M, M, M…" is noise, not information.
                 modifier = Modifier.clearAndSetSemantics { }
             ) {
                 Text(
                     weekdayLetter(day.epochDay),
                     style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium,
                     color = if (day.isToday) {
-                        MaterialTheme.colorScheme.onSurface
+                        MaterialTheme.colorScheme.secondary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
@@ -77,9 +69,14 @@ fun LifeOSWeeklyRhythm(
                         .background(
                             when {
                                 day.isDone -> MaterialTheme.colorScheme.primary
-                                day.isToday -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                day.isToday -> MaterialTheme.colorScheme.secondaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                             }
+                        )
+                        .then(
+                            if (day.isToday && !day.isDone) {
+                                Modifier.border(1.5.dp, MaterialTheme.colorScheme.secondary, CircleShape)
+                            } else Modifier
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -87,18 +84,18 @@ fun LifeOSWeeklyRhythm(
                         day.isDone -> Icon(
                             Icons.Filled.Check,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(dotSize * 0.5f)
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(dotSize * 0.50f)
                         )
                         day.isToday -> Box(
                             Modifier
-                                .size(dotSize * 0.2f)
+                                .size(dotSize * 0.22f)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
+                                .background(MaterialTheme.colorScheme.secondary)
                         )
                         else -> Box(
                             Modifier
-                                .size(dotSize * 0.17f)
+                                .size(dotSize * 0.16f)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.outlineVariant)
                         )
@@ -109,6 +106,5 @@ fun LifeOSWeeklyRhythm(
     }
 }
 
-/** "M", "T", … for the calendar day behind [epochDay]. */
 fun weekdayLetter(epochDay: Long): String =
     "MTWTFSS"[LocalDate.ofEpochDay(epochDay).dayOfWeek.value - 1].toString()

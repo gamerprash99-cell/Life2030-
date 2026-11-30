@@ -1,30 +1,38 @@
 package com.lifeos.app.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Lock
@@ -40,19 +48,56 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.lifeos.app.ui.components.LifeOSGradientButton
+import com.lifeos.app.R
+import com.lifeos.app.ui.components.LifeOSAmbientBackground
+import com.lifeos.app.ui.components.LifeOSPrimaryButton
+import com.lifeos.app.ui.components.LifeOSSecondaryButton
+import com.lifeos.app.ui.theme.LifeOSRadius
+import com.lifeos.app.ui.theme.LifeOSSpacing
+import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 
-private data class OnboardingPage(val title: String, val body: String, val icon: @Composable () -> Unit)
+private data class OnboardingPage(
+    val eyebrow: String,
+    val title: String,
+    val body: String,
+    val icon: ImageVector
+)
 
 private val pages = listOf(
-    OnboardingPage("Welcome to LifeOS", "Track tasks, build habits, record expenses, and journal your day — all on one device.") { Icon(Icons.Filled.Bolt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(54.dp)) },
-    OnboardingPage("Your life. Your data.", "Your tasks, habits, expenses and diary stay on your device unless you explicitly export them.") { Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(54.dp)) },
-    OnboardingPage("Everything connects", "Tasks, habits, expenses and diary entries become one chronological LifeOS timeline.") { Icon(Icons.Filled.Timeline, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(54.dp)) },
-    OnboardingPage("Your voice, your moments", "Record voice notes, take photos and capture videos. Every capture lands in your timeline, stored privately on this device — never uploaded.") { Icon(Icons.Filled.Mic, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(54.dp)) },
+    OnboardingPage(
+        eyebrow = "01 · Personal Sanctuary",
+        title = "Welcome to LifeOS",
+        body = "Track tasks, build lasting habits, watch your spending, and keep a daily journal — all unified in one calm space.",
+        icon = Icons.Filled.Bolt
+    ),
+    OnboardingPage(
+        eyebrow = "02 · Strictly Private",
+        title = "Your life. Your device.",
+        body = "Everything you record lives privately on this phone with zero accounts, zero cloud uploads, and zero tracking.",
+        icon = Icons.Filled.Lock
+    ),
+    OnboardingPage(
+        eyebrow = "03 · One Chronology",
+        title = "Everything connects",
+        body = "Completed tasks, habit streaks, expenses, and memories flow seamlessly into a single searchable Life timeline.",
+        icon = Icons.Filled.Timeline
+    ),
+    OnboardingPage(
+        eyebrow = "04 · Rich Capture",
+        title = "Your voice, your moments",
+        body = "Capture voice notes, photos, videos, and quick thoughts in a tap — archived cleanly and kept entirely yours.",
+        icon = Icons.Filled.Mic
+    ),
 )
 
 @Composable
@@ -62,77 +107,218 @@ fun OnboardingScreen(
     restoreStatus: String? = null
 ) {
     var pageIndex by remember { mutableIntStateOf(0) }
-    val page = pages[pageIndex]
     val isLast = pageIndex == pages.lastIndex
-    val indicatorScale by animateFloatAsState(if (isLast) 1.08f else 1f, tween(240), label = "indicator")
     val scheme = MaterialTheme.colorScheme
+    val semantic = LocalLifeOSSemanticColors.current
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(scheme.background, scheme.surfaceVariant))
-        )
-    ) {
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 18.dp).size(150.dp).background(scheme.primaryContainer.copy(alpha = .55f), CircleShape))
+    LifeOSAmbientBackground {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(scheme.secondary)
+                    )
+                    Text(
+                        "LIFEOS",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.primary
+                    )
+                }
                 if (!isLast) {
-                    Text("Skip", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { onFinish() }.padding(12.dp))
+                    Text(
+                        "Skip",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(LifeOSRadius.pill))
+                            .clickable { onFinish() }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("onboarding_skip_button")
+                    )
+                } else {
+                    Spacer(Modifier.height(38.dp))
                 }
             }
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(18.dp))
+
+            // Editorial Hero Artwork Card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(4f / 3f)
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = RoundedCornerShape(LifeOSRadius.xlarge),
+                        ambientColor = semantic.shadow.copy(alpha = 0.14f),
+                        spotColor = semantic.shadow.copy(alpha = 0.20f)
+                    )
+                    .clip(RoundedCornerShape(LifeOSRadius.xlarge))
+                    .border(1.dp, semantic.border, RoundedCornerShape(LifeOSRadius.xlarge))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_onboarding_hero),
+                    contentDescription = "LifeOS calm editorial sanctuary illustration",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Transparent,
+                                    0.65f to Color.Transparent,
+                                    1f to Color(0x55143B32)
+                                )
+                            )
+                        )
+                )
+                // Active step emblem badge
+                AnimatedContent(
+                    targetState = pageIndex,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(16.dp),
+                    label = "onboardingBadge"
+                ) { idx ->
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(LifeOSRadius.pill))
+                            .background(scheme.surface.copy(alpha = 0.94f))
+                            .border(1.dp, semantic.border, RoundedCornerShape(LifeOSRadius.pill))
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            pages[idx].icon,
+                            contentDescription = null,
+                            tint = scheme.secondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            pages[idx].eyebrow,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+
             AnimatedContent(
                 targetState = pageIndex,
                 transitionSpec = {
-                    (slideInHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(280))) togetherWith
-                        (slideOutHorizontally(animationSpec = tween(220)) + fadeOut(tween(220)))
+                    (slideInHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(220)) { -it / 4 } + fadeOut(tween(200)))
                 },
                 label = "onboardingPage"
             ) { index ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        pages[index].title,
+                        style = MaterialTheme.typography.displaySmall,
+                        color = scheme.onBackground,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        pages[index].body,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // Animated Pill Progress Dots
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                pages.indices.forEach { i ->
+                    val width by animateDpAsState(
+                        targetValue = if (i == pageIndex) 28.dp else 8.dp,
+                        animationSpec = tween(240),
+                        label = "dotWidth"
+                    )
                     Box(
-                        modifier = Modifier.size(250.dp).background(
-                            Brush.radialGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer, Color.Transparent)),
-                            CircleShape
-                        ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(Modifier.size(136.dp).background(scheme.surface.copy(alpha = .82f), CircleShape), contentAlignment = Alignment.Center) {
-                            pages[index].icon()
-                        }
-                    }
-                    Text(pages[index].title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 34.dp))
-                    Text(pages[index].body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                        Modifier
+                            .height(8.dp)
+                            .width(width)
+                            .clip(CircleShape)
+                            .background(
+                                if (i == pageIndex) scheme.primary
+                                else scheme.outlineVariant
+                            )
+                            .clickable { pageIndex = i }
+                    )
                 }
             }
 
             Spacer(Modifier.weight(1f))
-            AnimatedVisibility(visible = true) {
-                Column(Modifier.fillMaxWidth()) {
-                    LifeOSGradientButton(
-                        text = if (isLast) "Get started" else "Next",
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { if (isLast) onFinish() else pageIndex++ }
-                    )
-                    Box(
-                        Modifier.fillMaxWidth().padding(top = 10.dp).height(50.dp).background(scheme.surface, RoundedCornerShape(18.dp)).clickable { onRestoreBackup() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Backup, contentDescription = "Restore backup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Text("Restore a LifeOS backup", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                    Text(restoreStatus ?: "Restore from Android storage", color = if (restoreStatus?.startsWith("Restore failed") == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
-                    Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        pages.indices.forEach { i ->
-                            Box(Modifier.scale(if (i == pageIndex) indicatorScale else 1f).size(if (i == pageIndex) 24.dp else 7.dp, 7.dp).background(if (i == pageIndex) MaterialTheme.colorScheme.primary else scheme.outlineVariant, RoundedCornerShape(50)))
-                        }
-                    }
-                }
+            Spacer(Modifier.height(24.dp))
+
+            Column(
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+            ) {
+                LifeOSPrimaryButton(
+                    text = if (isLast) "Begin your day" else "Continue",
+                    icon = Icons.AutoMirrored.Filled.ArrowForward,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("onboarding_next_button"),
+                    onClick = { if (isLast) onFinish() else pageIndex++ }
+                )
+                LifeOSSecondaryButton(
+                    text = "Restore a LifeOS backup",
+                    icon = Icons.Filled.Backup,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("onboarding_restore_button"),
+                    onClick = onRestoreBackup
+                )
+                Text(
+                    restoreStatus ?: "Encrypted local backup · stays strictly on your device",
+                    color = if (restoreStatus?.startsWith("Restore failed") == true) {
+                        scheme.error
+                    } else {
+                        scheme.onSurfaceVariant
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                )
             }
         }
     }

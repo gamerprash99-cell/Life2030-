@@ -397,21 +397,25 @@ private fun HabitDayCell(
 ) {
     val background by animateColorAsState(
         targetValue = when {
-            selected -> HabitIris
-            isToday -> HabitIrisSoft
+            selected -> MaterialTheme.colorScheme.primary
+            isToday -> MaterialTheme.colorScheme.primaryContainer
             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
         },
         label = "dayBackground"
     )
     val content by animateColorAsState(
-        targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+        targetValue = when {
+            selected -> MaterialTheme.colorScheme.onPrimary
+            isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        },
         label = "dayContent"
     )
     val scale by animateFloatAsState(if (selected) 1f else 0.94f, label = "dayScale")
 
     Column(
         modifier
-            .height(62.dp)
+            .height(64.dp)
             .clip(RoundedCornerShape(LifeOSRadius.large))
             .background(background.copy(alpha = if (enabled) 1f else 0.4f))
             .clickable(enabled = enabled, onClick = onClick)
@@ -428,13 +432,13 @@ private fun HabitDayCell(
         Text(
             "${date.dayOfMonth}",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = content,
             modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
         )
         Spacer(Modifier.height(2.dp))
         if (isToday) {
-            TodayDot(if (selected) Color.White.copy(alpha = 0.9f) else HabitIris)
+            TodayDot(if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f) else MaterialTheme.colorScheme.secondary)
         } else {
             Spacer(Modifier.height(4.dp))
         }
@@ -443,20 +447,20 @@ private fun HabitDayCell(
 
 @Composable
 private fun HabitScoreHero(state: HabitsUiState) {
-    val gradient = Brush.linearGradient(listOf(HabitIris, HabitIrisDeep))
+    val gradient = Brush.linearGradient(listOf(HabitIris, Color(0xFF1F574A), Color(0xFF286655)))
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(LifeOSRadius.xlarge))
             .background(gradient)
-            .padding(horizontal = 20.dp, vertical = 20.dp)
+            .padding(horizontal = 22.dp, vertical = 22.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    if (state.isRestDay) "Rest day" else "Habit score",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.80f)
+                    if (state.isRestDay) "REST DAY" else "HABIT CADENCE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFE5B852)
                 )
                 if (state.isRestDay) {
                     Text(
@@ -545,12 +549,12 @@ private fun HabitFilterRow(
             Surface(
                 onClick = { onSelect(filter) },
                 shape = RoundedCornerShape(LifeOSRadius.pill),
-                color = if (isSelected) HabitIris else MaterialTheme.colorScheme.surface,
-                contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
             ) {
                 Text(
                     "${filter.label}  $count",
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                 )
@@ -882,12 +886,15 @@ private fun HabitProgress(fraction: Float, accent: Color) {
 private fun FirstHabitInvitation(onCreate: () -> Unit) {
     LifeOSSurface(
         Modifier.fillMaxWidth(),
-        tint = HabitIrisWash,
+        tint = MaterialTheme.colorScheme.primary,
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(
-                Modifier.size(84.dp).clip(CircleShape).background(HabitIris.copy(alpha = 0.12f)),
+                Modifier
+                    .size(84.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Text("🔥", fontSize = 38.sp)
@@ -895,7 +902,7 @@ private fun FirstHabitInvitation(onCreate: () -> Unit) {
             Text(
                 "Build your first habit",
                 style = MaterialTheme.typography.headlineSmall,
-                color = HabitIrisDeep,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Text(
@@ -918,7 +925,7 @@ private fun FirstHabitInvitation(onCreate: () -> Unit) {
 private fun MiniFeature(emoji: String, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(emoji, fontSize = 13.sp)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = HabitIrisDeep)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 }
 

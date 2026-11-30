@@ -6,36 +6,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * LifeOS Diary Redesign — Design System v2
+ * LifeOS Diary — Harmonized Editorial Journal Tokens
  *
- * Premium, minimal, emotionally engaging journal experience.
- * Soft pastel pink and lavender accents, clean white/tinted surfaces,
- * elegant typography, rounded cards, diary paper writing surfaces.
- *
- * Scoped to the Diary module; does not re-theme the rest of the app.
+ * Sunlit archival alabaster paper, crisp ivory leaves, deep botanical pine ink,
+ * and warm burnished terracotta actions — unified with the Atelier Botanical palette.
  */
 
 /* ============================================================================
-   Colors — pastel pink / lavender
+   Colors — Warm Archival Paper + Botanical Pine & Terracotta
    ============================================================================ */
 
-val Diary2Canvas = Color(0xFFfdf0f5)      // very light pink paper base
-val Diary2PaperCard = Color(0xFFfff5f8)   // near-white pink card
-val Diary2SurfaceLavender = Color(0xFFF3edf7)  // soft lavender tint
-val Diary2Hairline = Color(0xFFeacfd9)    // pale pink border
-val Diary2InkViolet = Color(0xFF6a3fa0)   // violet-purple ink
-val Diary2InkSoft = Color(0xFF8a7ba0)     // muted secondary ink
-val Diary2Lavender = Color(0xFFF3edf7)    // soft lavender fill
-val Diary2ActionViolet = Color(0xFFc084fc) // prominent pastel pink/purple action
-val Diary2SaveDisabled = Color(0xFFe9d5f3) // disabled Save fill
-val Diary2RuledLine = Color(0xFFfde8ee)   // very pale ruled line
-val Diary2MarginLine = Color(0xFFf9ced7)  // soft pink margin line
+val Diary2Canvas = Color(0xFFF6F3EC)          // warm sunlit alabaster base
+val Diary2PaperCard = Color(0xFFFFFCF7)       // crisp archival ivory card
+val Diary2SurfaceLavender = Color(0xFFECE7DC) // warm stone inset surface
+val Diary2Hairline = Color(0xFFDCD5C6)        // subtle linen hairline border
+val Diary2InkViolet = Color(0xFF143B32)       // deep botanical pine ink
+val Diary2InkSoft = Color(0xFF56635D)         // muted slate-sage secondary ink
+val Diary2Lavender = Color(0xFFE7E2D6)        // soft warm linen chip fill
+val Diary2ActionViolet = Color(0xFFC85A32)    // burnished terracotta primary action
+val Diary2SaveDisabled = Color(0xFFE6E0D3)    // muted disabled pill
+val Diary2RuledLine = Color(0xFFE8E1D3)       // faint paper rule
+val Diary2MarginLine = Color(0xFFD88B70)      // subtle terracotta margin rule
 
-val Diary2MoodHappyPastel = Color(0xFFFDECEA)
-val Diary2MoodCalmPastel = Color(0xFFE4F2F4)
-val Diary2MoodSadPastel = Color(0xFFEAE9FF)
-val Diary2MoodStressedPastel = Color(0xFFFFEAEA)
-val Diary2MoodExcitedPastel = Color(0xFFFDF0FF)
+val Diary2MoodHappyPastel = Color(0xFFFEF3D6)
+val Diary2MoodCalmPastel = Color(0xFFDDF3E7)
+val Diary2MoodSadPastel = Color(0xFFDFEAF7)
+val Diary2MoodStressedPastel = Color(0xFFFCE4DB)
+val Diary2MoodExcitedPastel = Color(0xFFF7E2EA)
 
 /* ============================================================================
    Typography
@@ -62,6 +59,6 @@ val Diary2HeaderVertical = 4.dp
    Shapes
    ============================================================================ */
 
-val Diary2RadiusSm = RoundedCornerShape(8.dp)
-val Diary2RadiusMd = RoundedCornerShape(16.dp)
-val Diary2RadiusLg = RoundedCornerShape(20.dp)
+val Diary2RadiusSm = RoundedCornerShape(10.dp)
+val Diary2RadiusMd = RoundedCornerShape(18.dp)
+val Diary2RadiusLg = RoundedCornerShape(24.dp)

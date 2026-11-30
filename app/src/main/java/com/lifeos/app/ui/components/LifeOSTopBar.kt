@@ -1,6 +1,8 @@
 package com.lifeos.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,15 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lifeos.app.ui.theme.LifeOSRadius
 
 /**
- * The shared secondary-destination header: a floating matte bar with the
- * title on a warm sheet, an optional back affordance and trailing
- * actions. Every pushed screen (Expenses, Settings, Profile, Habits…) reads as
- * a raised pane over the ambient wash rather than a flat strip.
+ * Refined floating editorial top bar for pushed destinations.
  */
 @Composable
 fun LifeOSTopBar(
@@ -45,36 +45,48 @@ fun LifeOSTopBar(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(LifeOSRadius.large),
         tint = MaterialTheme.colorScheme.primary,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("top_bar_back_button")
+                ) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                 }
             } else {
-                Icon(
-                    Icons.Filled.Spa,
+                LifeOSIconBadge(
+                    icon = Icons.Filled.Spa,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(24.dp)
-                        .clip(CircleShape)
+                    size = 36.dp,
+                    modifier = Modifier.padding(start = 4.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -90,8 +102,17 @@ fun LifeOSTopBar(
                 }
             }
             if (onSearch != null) {
-                IconButton(onClick = onSearch, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search")
+                IconButton(
+                    onClick = onSearch,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("top_bar_search_button")
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = "Search",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
             actions()

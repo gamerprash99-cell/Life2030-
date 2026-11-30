@@ -382,33 +382,33 @@ private fun TasksProgressHero(pending: Int, completed: Int) {
     LifeOSHeroCard {
         Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         "IN FOCUS",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f)
+                        color = com.lifeos.app.ui.theme.LifeOSGoldBright
                     )
                     Text(
                         "$completed of $total",
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.displaySmall.copy(fontFamily = com.lifeos.app.ui.theme.LifeOSMonoFamily),
                         color = Color.White
                     )
                     Text(
                         if (pending == 0) "Every task cleared" else "$pending still open",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.9f)
+                        color = Color.White.copy(alpha = 0.88f)
                     )
                 }
                 Box(
                     Modifier
-                        .size(56.dp)
+                        .size(62.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f)),
+                        .background(Color.White.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         "${(fraction * 100).toInt()}%",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = com.lifeos.app.ui.theme.LifeOSMonoFamily),
                         color = Color.White
                     )
                 }
@@ -418,14 +418,14 @@ private fun TasksProgressHero(pending: Int, completed: Int) {
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(RoundedCornerShape(LifeOSRadius.pill))
-                    .background(Color.White.copy(alpha = 0.24f))
+                    .background(Color.White.copy(alpha = 0.22f))
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(progress.coerceIn(0f, 1f))
                         .height(8.dp)
                         .clip(RoundedCornerShape(LifeOSRadius.pill))
-                        .background(Color.White)
+                        .background(com.lifeos.app.ui.theme.LifeOSGoldBright)
                 )
             }
         }
@@ -512,8 +512,8 @@ private fun TasksSectionHeader(title: String, count: Int) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -526,26 +526,29 @@ private fun TasksSectionHeader(title: String, count: Int) {
 private fun EmptyFocusCard(scope: TaskScope, currentFilter: String?, onAddTask: () -> Unit) {
     LifeOSCard(
         modifier = Modifier.fillMaxWidth(),
-        tint = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+        tint = MaterialTheme.colorScheme.primary
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
-                Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+                Modifier
+                    .size(60.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Filled.Spa,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(28.dp)
                 )
             }
-            // Say which scope produced the emptiness. "Nothing scheduled today"
-            // was wrong for an empty Upcoming list and for an empty category.
             Text(
                 when {
                     currentFilter != null -> "No $currentFilter tasks ${scope.adverb()}"
@@ -553,20 +556,25 @@ private fun EmptyFocusCard(scope: TaskScope, currentFilter: String?, onAddTask: 
                     scope == TaskScope.TODAY -> "Nothing scheduled today"
                     else -> "No tasks yet"
                 },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center
             )
             Text(
                 when {
                     currentFilter != null -> "Try another category, or add one here."
                     scope == TaskScope.UPCOMING -> "Add a task with a future due date and it will show up here."
-                    else -> "Keep your plan small and intentional."
+                    else -> "Keep your plan small, calm, and intentional."
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-            LifeOSGradientButton("Add a task", Modifier.fillMaxWidth(), onClick = onAddTask)
+            com.lifeos.app.ui.components.LifeOSPrimaryButton(
+                text = "Add a task",
+                icon = Icons.Filled.Add,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onAddTask
+            )
         }
     }
 }
@@ -578,25 +586,51 @@ private fun TaskCard(
     onKeepForTomorrow: () -> Unit,
     onEditReminder: () -> Unit
 ) {
-    LifeOSCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.Top) {
-            Checkbox(
-                checked = task.isCompleted,
-                onCheckedChange = onToggle,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = MaterialTheme.colorScheme.primary,
-                    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                    uncheckedColor = MaterialTheme.colorScheme.outlineVariant
-                )
-            )
-            Spacer(Modifier.width(2.dp))
+    val semantic = LocalLifeOSSemanticColors.current
+    LifeOSCard(
+        modifier = Modifier.fillMaxWidth(),
+        tint = if (task.isCompleted) semantic.success else Color.Unspecified
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier
+                    .padding(top = 2.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(if (task.isCompleted) semantic.success else Color.Transparent)
+                    .then(
+                        if (!task.isCompleted) {
+                            Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        } else Modifier
+                    )
+                    .clickable { onToggle(!task.isCompleted) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (task.isCompleted) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = "Mark incomplete",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                } else {
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     task.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
                     color = if (task.isCompleted) {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -609,16 +643,16 @@ private fun TaskCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = 3.dp)
                     )
                 }
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(10.dp))
                 TaskMetaRow(task, onEditReminder)
             }
             if (!task.isCompleted) {
                 IconButton(
                     onClick = onKeepForTomorrow,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,

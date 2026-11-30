@@ -1,6 +1,7 @@
 package com.lifeos.app.ui.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Lock
@@ -40,13 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
@@ -55,6 +58,7 @@ import com.lifeos.app.data.repository.DiaryRepository
 import com.lifeos.app.data.repository.ExpenseRepository
 import com.lifeos.app.data.repository.HabitRepository
 import com.lifeos.app.data.repository.TaskRepository
+import com.lifeos.app.ui.components.LifeOSAmbientBackground
 import com.lifeos.app.ui.components.LifeOSBanner
 import com.lifeos.app.ui.components.LifeOSIconButton
 import com.lifeos.app.ui.components.prismBrush
@@ -262,124 +266,187 @@ fun AiAssistantScreen(
         )
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = LifeOSSpacing.screenPadding, vertical = LifeOSSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
-        ) {
-            LifeOSIconButton(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", onClick = onBack)
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(prismBrush()),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text("LifeOS AI", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text("On-device · private", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = LifeOSSpacing.screenPadding, vertical = LifeOSSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
-        ) {
-            item {
-                LifeOSBanner(
-                    icon = Icons.Filled.Lock,
-                    text = "Answers are computed on this phone from your own records. Nothing is sent anywhere."
-                )
-            }
-            items(state.messages, key = { it.id }) { message -> MessageBubble(message, onAction = onAction) }
-            if (state.thinking) {
-                item {
-                    Text(
-                        "Thinking…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = LifeOSSpacing.sm)
-                    )
-                }
-            }
-        }
-
-        LazyRow(
-            Modifier.fillMaxWidth().padding(horizontal = LifeOSSpacing.screenPadding),
-            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm),
-            contentPadding = PaddingValues(vertical = LifeOSSpacing.sm)
-        ) {
-            items(starters) { starter ->
-                Text(
-                    starter,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(LifeOSRadius.pill))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
-                        .clickable { viewModel.ask(starter) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                )
-            }
-        }
-
-        Row(
+    LifeOSAmbientBackground(Modifier.fillMaxSize()) {
+        Column(
             Modifier
-                .fillMaxWidth()
-                .padding(horizontal = LifeOSSpacing.screenPadding, vertical = LifeOSSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
         ) {
-            Box(
+            Row(
                 Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(LifeOSRadius.pill))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                    .padding(horizontal = LifeOSSpacing.lg, vertical = LifeOSSpacing.md)
+                    .fillMaxWidth()
+                    .padding(horizontal = LifeOSSpacing.screenPadding, vertical = LifeOSSpacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
             ) {
-                if (input.isEmpty()) {
-                    Text("Ask about your life…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                BasicTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth()
+                LifeOSIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    onClick = onBack,
+                    modifier = Modifier.testTag("ai_back_button")
                 )
-            }
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (input.isBlank()) SolidColor(MaterialTheme.colorScheme.surfaceVariant)
-                        else prismBrush()
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(prismBrush())
+                        .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
-                    .clickable(enabled = input.isNotBlank()) {
-                        viewModel.ask(input)
-                        input = ""
-                    },
-                contentAlignment = Alignment.Center
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "LifeOS Intelligence",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondary)
+                        )
+                        Text(
+                            "ON-DEVICE · PRIVATE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    horizontal = LifeOSSpacing.screenPadding,
+                    vertical = LifeOSSpacing.sm
+                ),
+                verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "Send",
-                    tint = if (input.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
-                    modifier = Modifier.size(20.dp)
+                item {
+                    LifeOSBanner(
+                        icon = Icons.Filled.Lock,
+                        text = "Answers are computed locally from your encrypted records. Nothing ever leaves this device."
+                    )
+                }
+                items(state.messages, key = { it.id }) { message ->
+                    MessageBubble(message, onAction = onAction)
+                }
+                if (state.thinking) {
+                    item {
+                        Text(
+                            "Reading your records…",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = LifeOSSpacing.sm)
+                        )
+                    }
+                }
+            }
+
+            LazyRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm),
+                contentPadding = PaddingValues(
+                    horizontal = LifeOSSpacing.screenPadding,
+                    vertical = LifeOSSpacing.sm
                 )
+            ) {
+                items(starters) { starter ->
+                    val chipShape = RoundedCornerShape(LifeOSRadius.pill)
+                    Box(
+                        Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(chipShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), chipShape)
+                            .clickable { viewModel.ask(starter) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                            .testTag("ai_starter_chip"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            starter,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LifeOSSpacing.screenPadding, vertical = LifeOSSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+            ) {
+                val fieldShape = RoundedCornerShape(LifeOSRadius.pill)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(fieldShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, fieldShape)
+                        .padding(horizontal = LifeOSSpacing.lg, vertical = 13.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (input.isEmpty()) {
+                        Text(
+                            "Ask about your life…",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    BasicTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_question_input")
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (input.isBlank()) SolidColor(MaterialTheme.colorScheme.surfaceVariant)
+                            else prismBrush()
+                        )
+                        .clickable(enabled = input.isNotBlank()) {
+                            viewModel.ask(input)
+                            input = ""
+                        }
+                        .testTag("ai_send_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Send",
+                        tint = if (input.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -388,6 +455,12 @@ fun AiAssistantScreen(
 @Composable
 private fun MessageBubble(message: AiMessage, onAction: (AiAction) -> Unit) {
     val isUser = message.fromUser
+    val bubbleShape = RoundedCornerShape(
+        topStart = LifeOSRadius.xlarge,
+        topEnd = LifeOSRadius.xlarge,
+        bottomStart = if (isUser) LifeOSRadius.xlarge else LifeOSRadius.small,
+        bottomEnd = if (isUser) LifeOSRadius.small else LifeOSRadius.xlarge
+    )
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
@@ -395,17 +468,14 @@ private fun MessageBubble(message: AiMessage, onAction: (AiAction) -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth(0.86f)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = LifeOSRadius.large,
-                        topEnd = LifeOSRadius.large,
-                        bottomStart = if (isUser) LifeOSRadius.large else LifeOSRadius.small,
-                        bottomEnd = if (isUser) LifeOSRadius.small else LifeOSRadius.large
-                    )
-                )
+                .clip(bubbleShape)
                 .background(
                     if (isUser) prismBrush()
                     else SolidColor(MaterialTheme.colorScheme.surface)
+                )
+                .then(
+                    if (!isUser) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, bubbleShape)
+                    else Modifier
                 )
                 .padding(LifeOSSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
@@ -416,16 +486,39 @@ private fun MessageBubble(message: AiMessage, onAction: (AiAction) -> Unit) {
                 color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface
             )
             message.action?.let { action ->
-                Text(
-                    action.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isUser) Color.White else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(LifeOSRadius.pill))
-                        .background(if (isUser) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                val actionShape = RoundedCornerShape(LifeOSRadius.pill)
+                Row(
+                    Modifier
+                        .defaultMinSize(minHeight = 36.dp)
+                        .clip(actionShape)
+                        .background(
+                            if (isUser) Color.White.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        )
+                        .border(
+                            0.75.dp,
+                            if (isUser) Color.White.copy(alpha = 0.25f)
+                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                            actionShape
+                        )
                         .clickable { onAction(action) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .testTag("ai_action_${action.name.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        action.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isUser) Color.White else MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = if (isUser) Color.White else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
     }

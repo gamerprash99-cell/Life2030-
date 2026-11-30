@@ -79,19 +79,15 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 // ===========================================================================
-// The permanent Habits accent. LifeOS's global theme is the warm "Lumen"
-// palette (clay / sage / amber); the Habits brief asks for a calm iris-purple
-// identity, and docs/HABITS_PERMANENT_REDESIGN_SPEC.md explicitly says not to
-// silently re-theme the whole app. So lavender lives *here*, scoped to the
-// Habits experience, while typography, spacing, radii, surfaces and motion
-// remain the shared LifeOS tokens.
+// Harmonized Habits accent — Deep Botanical Pine & Eucalyptus Mist, unified
+// with the Atelier Botanical design system while preserving all public token names.
 // ===========================================================================
 
-val HabitIris = Color(0xFF6750A4)
-val HabitIrisDeep = Color(0xFF4F378B)
-val HabitIrisSoft = Color(0xFFEADDFF)
-val HabitIrisWash = Color(0xFFF3EDF7)
-val HabitOnIris = Color(0xFF21005D)
+val HabitIris = Color(0xFF143B32)
+val HabitIrisDeep = Color(0xFF0C2620)
+val HabitIrisSoft = Color(0xFFDCECE6)
+val HabitIrisWash = Color(0xFFEDF4F0)
+val HabitOnIris = Color(0xFF0E2922)
 
 /** One curated choice in the habit colour picker. `argb == 0` means "default". */
 data class HabitColorOption(val name: String, val argb: Long)
@@ -99,16 +95,16 @@ data class HabitColorOption(val name: String, val argb: Long)
 private const val DEFAULT_HABIT_ARGB = 0L
 
 val habitColorOptions = listOf(
-    HabitColorOption("Iris", 0xFF6750A4),
-    HabitColorOption("Violet", 0xFF7D4E9E),
-    HabitColorOption("Rose", 0xFFB23A55),
-    HabitColorOption("Coral", 0xFFC05B3A),
-    HabitColorOption("Amber", 0xFFB8860B),
-    HabitColorOption("Sage", 0xFF3F7D4E),
-    HabitColorOption("Teal", 0xFF2E7D7A),
-    HabitColorOption("Sky", 0xFF3A6EA5),
-    HabitColorOption("Slate", 0xFF5B6472),
-    HabitColorOption("Plum", 0xFF8A4B6B)
+    HabitColorOption("Pine", 0xFF143B32),
+    HabitColorOption("Terracotta", 0xFFC85A32),
+    HabitColorOption("Ochre", 0xFFC5932C),
+    HabitColorOption("Sage", 0xFF2B7A54),
+    HabitColorOption("Teal", 0xFF1E6E6B),
+    HabitColorOption("Slate", 0xFF2B6B9E),
+    HabitColorOption("Rose", 0xFFA83E58),
+    HabitColorOption("Plum", 0xFF6B3E75),
+    HabitColorOption("Bronze", 0xFF8C5B32),
+    HabitColorOption("Charcoal", 0xFF3E4B46)
 )
 
 /** A stable, recognisable emoji grid — no network icon packs. */

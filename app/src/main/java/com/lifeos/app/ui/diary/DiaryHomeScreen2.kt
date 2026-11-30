@@ -1,14 +1,17 @@
 package com.lifeos.app.ui.diary
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,36 +23,53 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddAPhoto
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lifeos.app.R
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
+import com.lifeos.app.core.media.DevicePhotoImporter
+import com.lifeos.app.core.media.DiaryAudioPlayer
+import com.lifeos.app.core.media.DiaryAudioRecorder
+import com.lifeos.app.core.media.RecordingState
+import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.data.db.entities.DiaryEntity
 import com.lifeos.app.domain.model.DiaryMoods
+import com.lifeos.app.ui.components.LifeOSPrimaryButton
+import com.lifeos.app.ui.components.LifeOSSecondaryButton
 import com.lifeos.app.ui.theme.Diary2ActionViolet
 import com.lifeos.app.ui.theme.Diary2Canvas
 import com.lifeos.app.ui.theme.Diary2FabBottomOffset
@@ -60,21 +80,21 @@ import com.lifeos.app.ui.theme.Diary2InkViolet
 import com.lifeos.app.ui.theme.Diary2Lavender
 import com.lifeos.app.ui.theme.Diary2MinTouchTarget
 import com.lifeos.app.ui.theme.Diary2PaperCard
-import com.lifeos.app.ui.theme.Diary2RadiusLg
 import com.lifeos.app.ui.theme.Diary2ScreenPadding
 import com.lifeos.app.ui.theme.Diary2SectionSpacing
-import com.lifeos.app.ui.theme.Diary2SurfaceLavender
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.lifeos.app.ui.theme.Diary2RadiusMd
+import com.lifeos.app.ui.theme.DiaryHandwriting
+import com.lifeos.app.ui.theme.LifeOSMonoFamily
+import com.lifeos.app.ui.theme.LifeOSRadius
+import com.lifeos.app.ui.theme.LifeOSSpacing
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * LifeOS Diary Home — Entries Dashboard (v2).
+ * LifeOS Diary Home — Redesigned Editorial Clothbound Journal.
  *
- * Premium minimal journal home with pastel pink canvas, date masthead, entry
- * cards, prominent New Entry FAB, empty state.
- *
- * Uses existing [DiaryViewModel] — no data-layer change.
+ * Wired end-to-end to the real [DiaryEditorViewModel] + [DiaryEditor] so
+ * creating, editing, adding photos, voice notes, and location works seamlessly.
  */
 @Composable
 fun DiaryHomeScreen2(
@@ -97,20 +117,68 @@ fun DiaryHomeScreen2(
     val savedEntryId by viewModel.savedEntryId.collectAsStateWithLifecycle()
     val savedEntry by viewModel.savedEntry.collectAsStateWithLifecycle()
 
-    BackHandler(enabled = showEditor, onBack = { viewModel.dismissEditor() })
+    val editorEntryId = editingEntry?.id
+    val editorViewModel: DiaryEditorViewModel = viewModel(
+        key = "diary-editor-v2-${editorEntryId ?: "new"}",
+        factory = LambdaViewModelFactory {
+            DiaryEditorViewModel(
+                diaryRepository = locator.diaryRepository,
+                weatherRepository = locator.weatherRepository,
+                locationProvider = locator.deviceLocationProvider,
+                recorder = DiaryAudioRecorder(locator.appContext),
+                player = DiaryAudioPlayer(),
+                photoImporter = DevicePhotoImporter(locator.appContext)
+            )
+        }
+    )
+    val editorState by editorViewModel.state.collectAsStateWithLifecycle()
+    val editorTriggers = rememberDiaryEditorActionTriggers(editorViewModel)
+
+    LaunchedEffect(showEditor, editorEntryId) {
+        if (showEditor) editorViewModel.start(editorEntryId, defaultDay = selectedDay)
+    }
+    LaunchedEffect(editorState.saveCount) {
+        if (editorState.saveCount > 0) viewModel.onEditorSaved(editorState.savedEntryId)
+    }
+
+    BackHandler(enabled = showEditor, onBack = { editorViewModel.cancelRecording(); viewModel.dismissEditor() })
     BackHandler(enabled = !showEditor && savedEntryId != null, onBack = viewModel::dismissSavedConfirmation)
     BackHandler(enabled = !showEditor && savedEntryId == null, onBack = onBack)
 
     if (showEditor) {
-        Diary2EditorPlaceholder(
-            onDismiss = { viewModel.dismissEditor() },
-            editingEntry = editingEntry,
-            viewModel = viewModel,
-            locator = locator
+        DiaryEditor(
+            editorViewModel = editorViewModel,
+            dayEpochDay = editorState.dateEpochDay.takeIf { editorState.entryId != null } ?: (editingEntry?.dateEpochDay ?: selectedDay),
+            editing = editingEntry,
+            timeMinutes = editorState.timeMinutes,
+            title = editorState.title,
+            onTitleChange = editorViewModel::onTitleChange,
+            content = editorState.content,
+            onContentChange = editorViewModel::onContentChange,
+            mood = editorState.mood,
+            onMoodChange = editorViewModel::onMoodChange,
+            onDateChange = editorViewModel::onDateChange,
+            onTimeChange = editorViewModel::onTimeChange,
+            canSave = editorState.canSave,
+            onDismiss = { editorViewModel.cancelRecording(); viewModel.dismissEditor() },
+            onSave = editorViewModel::save,
+            onDelete = { editingEntry?.let(viewModel::requestDelete); editorViewModel.cancelRecording(); viewModel.dismissEditor() },
+            attachments = { DiaryEditorAttachments(editorViewModel, editorTriggers) },
+            editorActions = {
+                DiaryEditorActionBar(
+                    isRecording = editorState.recording is RecordingState.Recording,
+                    onAddPhoto = editorTriggers.addPhoto,
+                    onToggleVoiceNote = editorTriggers.toggleVoiceNote,
+                    onAddLocation = editorTriggers.addLocation,
+                    locationStatus = editorState.locationStatus
+                )
+            }
         )
     } else {
         Column(
-            Modifier.fillMaxSize().background(Diary2Canvas)
+            Modifier
+                .fillMaxSize()
+                .background(Diary2Canvas)
         ) {
             Diary2HomeHeader(
                 selectedDay = selectedDay,
@@ -126,9 +194,10 @@ fun DiaryHomeScreen2(
             if (memories.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Diary2EmptyState(
-                        dayLabel = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy")
-                            .withLocale(java.util.Locale.getDefault())
-                            .format(java.time.LocalDate.ofEpochDay(selectedDay)),
+                        dayLabel = DateTimeFormatter.ofPattern("d MMMM yyyy")
+                            .withLocale(Locale.getDefault())
+                            .format(LocalDate.ofEpochDay(selectedDay)),
+                        onCreate = viewModel::startNewEntry,
                         modifier = Modifier.fillMaxSize()
                     )
                     Diary2Fab(
@@ -139,6 +208,7 @@ fun DiaryHomeScreen2(
                                 end = Diary2ScreenPadding,
                                 bottom = Diary2FabBottomOffset
                             )
+                            .testTag("diary_new_entry_fab")
                     )
                 }
             } else {
@@ -148,21 +218,18 @@ fun DiaryHomeScreen2(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = Diary2ScreenPadding, vertical = 4.dp),
+                            .padding(horizontal = Diary2ScreenPadding, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "Your moments",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = com.lifeos.app.ui.theme.DiaryHandwriting
-                            ),
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineSmall,
                             color = Diary2InkViolet
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = "${memories.size} ${if (memories.size == 1) "memory" else "memories"}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "${memories.size} ${if (memories.size == 1) "entry" else "entries"}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = LifeOSMonoFamily),
                             color = Diary2InkSoft
                         )
                     }
@@ -170,11 +237,11 @@ fun DiaryHomeScreen2(
                     Box(Modifier.weight(1f)) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            contentPadding = PaddingValues(
                                 start = Diary2ScreenPadding,
                                 end = Diary2ScreenPadding,
                                 top = 8.dp,
-                                bottom = com.lifeos.app.ui.theme.LifeOSSpacing.diaryFabOccupiedBottom
+                                bottom = LifeOSSpacing.diaryFabOccupiedBottom
                             )
                         ) {
                             itemsIndexed(memories, key = { _, entry -> entry.id }) { index, entry ->
@@ -188,16 +255,16 @@ fun DiaryHomeScreen2(
                                 )
                             }
                         }
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) {
-                            Diary2Fab(
-                                onClick = viewModel::startNewEntry,
-                                modifier = Modifier
-                                    .padding(
-                                        end = Diary2ScreenPadding,
-                                        bottom = Diary2FabBottomOffset
-                                    )
-                            )
-                        }
+                        Diary2Fab(
+                            onClick = viewModel::startNewEntry,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(
+                                    end = Diary2ScreenPadding,
+                                    bottom = Diary2FabBottomOffset
+                                )
+                                .testTag("diary_new_entry_fab")
+                        )
                     }
                 }
             }
@@ -227,35 +294,6 @@ fun DiaryHomeScreen2(
     }
 }
 
-/* ============================================================================
-   Editor placeholder (wired to full editor in next step)
-   ============================================================================ */
-
-@Composable
-private fun Diary2EditorPlaceholder(
-    onDismiss: () -> Unit,
-    editingEntry: DiaryEntity?,
-    viewModel: DiaryViewModel,
-    locator: com.lifeos.app.core.di.ServiceLocator
-) {
-    Column(
-        Modifier.fillMaxSize().background(Diary2Canvas)
-    ) {
-        Text(
-            text = "Editor (v2)",
-            style = MaterialTheme.typography.headlineMedium,
-            color = Diary2InkViolet
-        )
-        androidx.compose.material3.TextButton(onClick = onDismiss) {
-            Text("Close")
-        }
-    }
-}
-
-/* ============================================================================
-   Home sub-components
-   ============================================================================ */
-
 @Composable
 private fun Diary2HomeHeader(
     selectedDay: Long,
@@ -274,67 +312,38 @@ private fun Diary2HomeHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Diary2BackButton(onClick = onBack)
-        Spacer(Modifier.width(8.dp))
-        Column {
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
             Text(
-                text = "Diary",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = com.lifeos.app.ui.theme.DiaryHandwriting
-                ),
-                fontWeight = FontWeight.Bold,
+                text = "Journal",
+                style = MaterialTheme.typography.headlineMedium,
                 color = Diary2InkViolet
             )
             Text(
-                text = java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
-                    .withLocale(java.util.Locale.getDefault())
-                    .format(java.time.LocalDate.ofEpochDay(selectedDay)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Diary2InkSoft
+                text = DateTimeFormatter.ofPattern("EEEE, d MMMM")
+                    .withLocale(Locale.getDefault())
+                    .format(LocalDate.ofEpochDay(selectedDay)),
+                style = MaterialTheme.typography.bodySmall,
+                color = Diary2InkSoft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             onOpenSearch?.let {
-                Diary2IconButton48(
-                    onClick = it,
-                    description = "Search",
-                    content = {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = Diary2InkViolet,
-                            modifier = androidx.compose.ui.Modifier.size(20.dp)
-                        )
-                    }
-                )
+                Diary2IconButton48(onClick = it, description = "Search diary") {
+                    Icon(Icons.Filled.Search, contentDescription = "Search diary", tint = Diary2InkViolet, modifier = Modifier.size(20.dp))
+                }
             }
             onOpenCalendar?.let {
-                Diary2IconButton48(
-                    onClick = it,
-                    description = "Calendar",
-                    content = {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Filled.CalendarMonth,
-                            contentDescription = null,
-                            tint = Diary2InkViolet,
-                            modifier = androidx.compose.ui.Modifier.size(20.dp)
-                        )
-                    }
-                )
+                Diary2IconButton48(onClick = it, description = "Diary calendar") {
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = "Diary calendar", tint = Diary2InkViolet, modifier = Modifier.size(20.dp))
+                }
             }
             onOpenInsights?.let {
-                Diary2IconButton48(
-                    onClick = it,
-                    description = "Insights",
-                    content = {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = null,
-                            tint = Diary2InkViolet,
-                            modifier = androidx.compose.ui.Modifier.size(20.dp)
-                        )
-                    }
-                )
+                Diary2IconButton48(onClick = it, description = "Diary insights") {
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = "Diary insights", tint = Diary2ActionViolet, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }
@@ -349,29 +358,29 @@ private fun Diary2DaySummary(memories: List<DiaryEntity>) {
     val mood = moodKeys.singleOrNull()?.let { DiaryMoods.fromStored(it) }
     val moodLabel = when {
         mood != null -> "${mood.emoji} ${mood.label}"
-        moodKeys.isNotEmpty() -> "Mixed moods"
-        else -> "No mood"
+        moodKeys.isNotEmpty() -> "Mixed"
+        else -> "Quiet"
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Diary2ScreenPadding, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = Diary2ScreenPadding, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Diary2SummaryChip(
             value = memories.size.toString(),
-            label = if (memories.size == 1) "memory" else "memories",
+            label = if (memories.size == 1) "Entry" else "Entries",
             modifier = Modifier.weight(1f)
         )
         Diary2SummaryChip(
             value = wordCount.toString(),
-            label = "words",
+            label = "Words",
             modifier = Modifier.weight(1f)
         )
         Diary2SummaryChip(
             value = moodLabel,
-            label = "mood",
+            label = "Mood",
             compact = true,
             modifier = Modifier.weight(1.35f)
         )
@@ -387,22 +396,22 @@ private fun Diary2SummaryChip(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(LifeOSRadius.medium))
             .background(Diary2PaperCard)
-            .border(1.dp, Diary2Hairline, RoundedCornerShape(14.dp))
+            .border(1.dp, Diary2Hairline, RoundedCornerShape(LifeOSRadius.medium))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = value,
-            style = (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
-                .copy(fontFamily = com.lifeos.app.ui.theme.DiaryHandwriting),
+            style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge.copy(fontFamily = LifeOSMonoFamily),
             color = Diary2InkViolet,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = label,
+            text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
             color = Diary2InkSoft,
             maxLines = 1
@@ -427,125 +436,106 @@ private fun Diary2EntryCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                top = if (isFirst) 0.dp else Diary2SectionSpacing,
-                bottom = if (isLast) Diary2SectionSpacing else 0.dp
-            ),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+                top = if (isFirst) 0.dp else 14.dp,
+                bottom = if (isLast) 14.dp else 0.dp
+            )
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .shadow(4.dp, RoundedCornerShape(LifeOSRadius.large), ambientColor = Color(0x1814211C))
+                .clip(RoundedCornerShape(LifeOSRadius.large))
                 .background(Diary2PaperCard)
-                .border(1.dp, Diary2Hairline, RoundedCornerShape(20.dp))
-                .clickable(role = Role.Button, onClick = onOpen),
-            contentAlignment = Alignment.TopStart
+                .border(1.dp, Diary2Hairline, RoundedCornerShape(LifeOSRadius.large))
+                .clickable(role = Role.Button, onClick = onOpen)
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (mood != null) {
-                        Text(
-                            text = mood.emoji,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.size(32.dp).clip(CircleShape).background(Diary2Lavender.copy(alpha = 0.4f))
-                        )
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Diary2Lavender),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(mood.emoji, style = MaterialTheme.typography.titleMedium)
+                        }
                     }
-                    Column {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         entry.title?.takeIf { it.isNotBlank() }?.let {
                             Text(
                                 text = it,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = com.lifeos.app.ui.theme.DiaryHandwriting
-                                ),
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = DiaryHandwriting),
+                                fontWeight = FontWeight.Bold,
                                 color = Diary2InkViolet,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
-                            text = entry.content.takeIf { it.isNotBlank() }?.let { it.take(120) } ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Diary2InkSoft,
-                            maxLines = 2
+                            text = DateTimeUtils.formatMinutes(entry.timeMinutes),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+                            color = Diary2InkSoft
                         )
                     }
-                    Spacer(Modifier.weight(1f))
                     if (isFavorite) {
-                        Text(
-                            text = "★",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Diary2ActionViolet,
-                            modifier = Modifier.size(20.dp)
+                        Icon(
+                            Icons.Filled.Star,
+                            contentDescription = "Favorite",
+                            tint = Diary2ActionViolet,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     if (hasAttachments) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Filled.AddAPhoto,
-                            contentDescription = null,
+                        Icon(
+                            Icons.Filled.AddAPhoto,
+                            contentDescription = "Has attachments",
                             tint = Diary2InkSoft,
-                            modifier = androidx.compose.ui.Modifier.size(16.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+
+                if (entry.content.isNotBlank()) {
+                    Text(
+                        text = entry.content.take(180),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Diary2InkViolet.copy(alpha = 0.86f),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = com.lifeos.app.core.util.DateTimeUtils.formatFullDate(
-                            com.lifeos.app.core.util.DateTimeUtils.epochDayToLocalDate(entry.dateEpochDay)
-                        ),
+                        text = DateTimeUtils.formatFullDate(DateTimeUtils.epochDayToLocalDate(entry.dateEpochDay)),
                         style = MaterialTheme.typography.labelSmall,
                         color = Diary2InkSoft
                     )
-                    Text(
-                        text = com.lifeos.app.core.util.DateTimeUtils.formatMinutes(entry.timeMinutes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Diary2InkSoft
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Diary2IconButton48(onClick = onEdit, description = "Edit entry") {
+                            Icon(Icons.Filled.Edit, contentDescription = "Edit entry", tint = Diary2InkViolet, modifier = Modifier.size(18.dp))
+                        }
+                        Diary2IconButton48(onClick = onDelete, description = "Delete entry") {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete entry", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Diary2IconButton48(
-                onClick = onEdit,
-                description = "Edit entry",
-                content = {
-                    androidx.compose.material3.Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = null,
-                        tint = Diary2ActionViolet,
-                        modifier = androidx.compose.ui.Modifier.size(18.dp)
-                    )
-                }
-            )
-            Diary2IconButton48(
-                onClick = onDelete,
-                description = "Delete entry",
-                content = {
-                    androidx.compose.material3.Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = androidx.compose.ui.Modifier.size(18.dp)
-                    )
-                }
-            )
         }
     }
 }
@@ -553,43 +543,51 @@ private fun Diary2EntryCard(
 @Composable
 private fun Diary2EmptyState(
     dayLabel: String,
+    onCreate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier,
+        modifier
+            .padding(horizontal = 28.dp)
+            .padding(bottom = LifeOSSpacing.diaryFabOccupiedBottom),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Box(
             Modifier
-                .size(200.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(Diary2ActionViolet)
-                .align(Alignment.CenterHorizontally)
+                .fillMaxWidth(0.82f)
+                .aspectRatio(4f / 3f)
+                .shadow(10.dp, RoundedCornerShape(LifeOSRadius.xlarge), ambientColor = Color(0x1E14211C))
+                .clip(RoundedCornerShape(LifeOSRadius.xlarge))
+                .border(1.dp, Diary2Hairline, RoundedCornerShape(LifeOSRadius.xlarge))
         ) {
-            androidx.compose.material3.Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = androidx.compose.ui.Modifier.size(72.dp)
+            Image(
+                painter = painterResource(id = R.drawable.img_diary_empty),
+                contentDescription = "Open journal notebook illustration",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(22.dp))
         Text(
-            text = "Your story starts here",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = com.lifeos.app.ui.theme.DiaryHandwriting
-            ),
-            fontWeight = FontWeight.Bold,
+            text = "A fresh page awaits",
+            style = MaterialTheme.typography.headlineMedium,
             color = Diary2InkViolet,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = "Begin your first journal entry for $dayLabel",
+            text = "Capture a reflection, a photo, or a voice memo for $dayLabel.",
             style = MaterialTheme.typography.bodyMedium,
             color = Diary2InkSoft,
             textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(20.dp))
+        LifeOSPrimaryButton(
+            text = "Write first entry",
+            icon = Icons.Filled.Edit,
+            onClick = onCreate,
+            modifier = Modifier.testTag("diary_empty_write_button")
         )
     }
 }
@@ -599,23 +597,20 @@ private fun Diary2Fab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    androidx.compose.material3.FloatingActionButton(
+    FloatingActionButton(
         onClick = onClick,
         containerColor = Diary2ActionViolet,
         contentColor = Color.White,
+        shape = CircleShape,
         modifier = modifier.size(Diary2FabSize)
     ) {
-        androidx.compose.material3.Icon(
+        Icon(
             imageVector = Icons.Filled.Add,
             contentDescription = "Write a new entry",
-            modifier = androidx.compose.ui.Modifier.size(28.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }
-
-/* ============================================================================
-   Save confirmation sheet (v2)
-   ============================================================================ */
 
 @Composable
 fun Diary2SaveConfirmationSheet(
@@ -627,7 +622,7 @@ fun Diary2SaveConfirmationSheet(
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.2f))
+            .background(Color(0x550E1613))
             .clickable(onClick = onDismiss)
             .padding(Diary2ScreenPadding),
         contentAlignment = Alignment.Center
@@ -635,80 +630,55 @@ fun Diary2SaveConfirmationSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(30.dp))
+                .clip(RoundedCornerShape(LifeOSRadius.xlarge))
                 .background(Diary2PaperCard)
+                .border(1.dp, Diary2Hairline, RoundedCornerShape(LifeOSRadius.xlarge))
                 .clickable(onClick = {})
-                .padding(horizontal = 24.dp, vertical = 26.dp),
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                Modifier.size(160.dp).clip(RoundedCornerShape(24.dp)).background(Diary2ActionViolet),
+                Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(Diary2InkViolet),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.material3.Icon(
-                    imageVector = Icons.Filled.Add,
+                Icon(
+                    imageVector = Icons.Filled.Check,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = androidx.compose.ui.Modifier.size(64.dp)
+                    modifier = Modifier.size(34.dp)
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = "Entry saved!",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = com.lifeos.app.ui.theme.DiaryHandwriting
-                ),
-                fontWeight = FontWeight.Bold,
+                text = "Memory preserved",
+                style = MaterialTheme.typography.headlineSmall,
                 color = Diary2InkViolet
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Your thoughts have been added to ${com.lifeos.app.core.util.DateTimeUtils.formatFullDate(
-                    com.lifeos.app.core.util.DateTimeUtils.epochDayToLocalDate(entry.dateEpochDay)
-                )}.",
+                text = "Added privately to ${DateTimeUtils.formatFullDate(DateTimeUtils.epochDayToLocalDate(entry.dateEpochDay))}.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Diary2InkSoft,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(20.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .clip(CircleShape)
-                    .background(Diary2ActionViolet)
-                    .clickable(onClick = onViewMemory),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "View entry  →",
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .clip(CircleShape)
-                    .background(Diary2Lavender.copy(alpha = 0.55f))
-                    .clickable(onClick = onAddAnother),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Add another entry",
-                    color = Diary2InkViolet,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
+            Spacer(Modifier.height(22.dp))
+            LifeOSPrimaryButton(
+                text = "Read entry",
+                onClick = onViewMemory,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            LifeOSSecondaryButton(
+                text = "Add another entry",
+                onClick = onAddAnother,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
-
-/* ============================================================================
-   Delete dialog (v2)
-   ============================================================================ */
 
 @Composable
 fun Diary2DeleteDialog(
@@ -717,9 +687,9 @@ fun Diary2DeleteDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val date = com.lifeos.app.core.util.DateTimeUtils.epochDayToLocalDate(dayEpochDay)
-    val time = com.lifeos.app.core.util.DateTimeUtils.formatMinutes(timeMinutes)
-    androidx.compose.material3.AlertDialog(
+    val date = DateTimeUtils.epochDayToLocalDate(dayEpochDay)
+    val time = DateTimeUtils.formatMinutes(timeMinutes)
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete this entry?", style = MaterialTheme.typography.titleMedium) },
         text = {
@@ -729,23 +699,19 @@ fun Diary2DeleteDialog(
             )
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(
-                onClick = onConfirm
-            ) { Text("Delete", style = MaterialTheme.typography.labelLarge) }
+            TextButton(onClick = onConfirm) {
+                Text("Delete", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+            }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }
 
-/* ============================================================================
-   Reusable components
-   ============================================================================ */
-
 @Composable
 fun Diary2CanvasHome(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    androidx.compose.material3.Surface(
+    Surface(
         modifier = modifier.fillMaxSize(),
         color = Diary2Canvas
     ) {
@@ -759,15 +725,16 @@ fun Diary2BackButton(onClick: () -> Unit) {
         Modifier
             .size(Diary2MinTouchTarget)
             .clip(CircleShape)
-            .background(Diary2Lavender.copy(alpha = 0.4f))
-            .clickable(onClick = onClick),
+            .background(Diary2Lavender)
+            .clickable(onClick = onClick)
+            .testTag("diary_back_button"),
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.material3.Icon(
-            imageVector = Icons.Filled.ArrowBack,
-            contentDescription = null,
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Back",
             tint = Diary2InkViolet,
-            modifier = androidx.compose.ui.Modifier.size(20.dp)
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -782,17 +749,10 @@ fun Diary2IconButton48(
         Modifier
             .size(Diary2MinTouchTarget)
             .clip(CircleShape)
-            .background(Diary2Lavender.copy(alpha = 0.4f))
+            .background(Diary2Lavender.copy(alpha = 0.72f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         content()
     }
 }
-
-/** Canvas background modifier. */
-private fun Modifier.diary2PaperBackground(): Modifier = this.then(
-    drawBehind {
-        drawRect(color = Diary2Canvas)
-    }
-)

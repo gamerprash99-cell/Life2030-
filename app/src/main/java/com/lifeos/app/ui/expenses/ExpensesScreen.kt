@@ -1,33 +1,41 @@
 package com.lifeos.app.ui.expenses
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -38,11 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -57,16 +68,28 @@ import com.lifeos.app.data.repository.ExpenseRepository
 import com.lifeos.app.domain.model.BudgetProgress
 import com.lifeos.app.domain.model.ExpenseCategories
 import com.lifeos.app.domain.model.isAutomaticallyCaptured
-import com.lifeos.app.ui.components.GlassCard
 import com.lifeos.app.ui.components.GlassChip
 import com.lifeos.app.ui.components.LifeOSEmptyState
 import com.lifeos.app.ui.components.LifeOSEyebrow
+import com.lifeos.app.ui.components.LifeOSHeroCard
+import com.lifeos.app.ui.components.LifeOSPill
+import com.lifeos.app.ui.components.LifeOSPrimaryButton
+import com.lifeos.app.ui.components.LifeOSScreenHeader
+import com.lifeos.app.ui.components.LifeOSSecondaryButton
+import com.lifeos.app.ui.components.LifeOSSurface
 import com.lifeos.app.ui.components.LifeOSTopBar
 import com.lifeos.app.ui.components.LiquidGlassFab
+import com.lifeos.app.ui.theme.LifeOSGoldBright
+import com.lifeos.app.ui.theme.LifeOSMonoFamily
+import com.lifeos.app.ui.theme.LifeOSRadius
+import com.lifeos.app.ui.theme.LifeOSSpacing
+import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 class ExpensesViewModel(
     private val expenseRepository: ExpenseRepository,
@@ -81,15 +104,9 @@ class ExpensesViewModel(
     val totalThisMonth: StateFlow<Double> = expenseRepository.observeTotalInRange(monthStart, monthEnd)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
-    /**
-     * The monthly budget, or null when none is set. Read from the same settings
-     * store as every other preference rather than a screen-local constant, so the
-     * budget survives the screen and is not retyped on each visit.
-     */
     val monthlyBudget: StateFlow<Double?> = settingsStore.monthlyBudget
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /** Setting or clearing the budget; null removes it and restores the empty state. */
     fun setMonthlyBudget(amount: Double?) {
         viewModelScope.launch { settingsStore.setMonthlyBudget(amount) }
     }
@@ -107,14 +124,6 @@ class ExpensesViewModel(
     }
 }
 
-/**
- * The Expenses tab.
- *
- * [onBack] is null by default because this is a primary bottom-bar destination:
- * a tab is not a screen you "go back" from, and drawing a back arrow on it
- * would offer the user a second, competing way to leave. Pass a lambda to use
- * the same screen as a pushed destination.
- */
 @Composable
 fun ExpensesScreen(onBack: (() -> Unit)? = null) {
     val locator = LocalServiceLocator.current
@@ -128,89 +137,143 @@ fun ExpensesScreen(onBack: (() -> Unit)? = null) {
     var showAddSheet by remember { mutableStateOf(false) }
     var showBudgetSheet by remember { mutableStateOf(false) }
 
-    val dailyAverage = if (expenses.isEmpty()) 0.0 else total / java.time.LocalDate.now().lengthOfMonth()
+    val today = remember { LocalDate.now() }
+    val monthLabel = remember(today) { today.format(DateTimeFormatter.ofPattern("MMMM yyyy")) }
+    val dailyAverage = if (expenses.isEmpty()) 0.0 else total / today.dayOfMonth.coerceAtLeast(1)
     val progress = BudgetProgress.forMonth(budget = budget, spent = total)
 
+    val categoryTotals = remember(expenses) {
+        expenses
+            .groupBy { it.category }
+            .map { (cat, list) -> cat to list.sumOf { it.amount } }
+            .sortedByDescending { it.second }
+    }
+
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        // The host LifeOSNavHost Scaffold already reserves the status bar and the
-        // bottom navigation; a nested `systemBars` request repeated the
-        // navigation inset below the list.
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { LifeOSTopBar("Expenses", "See where your day is going", onBack = onBack) },
+        topBar = {
+            if (onBack != null) {
+                LifeOSTopBar("Expenses", monthLabel, onBack = onBack)
+            }
+        },
         floatingActionButton = {
             LiquidGlassFab(
                 icon = Icons.Filled.Add,
                 contentDescription = "Add expense",
-                onClick = { showAddSheet = true }
+                onClick = { showAddSheet = true },
+                modifier = Modifier.testTag("expenses_add_fab")
             )
         }
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxWidth(),
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxWidth(),
             contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = 10.dp,
-                bottom = com.lifeos.app.ui.theme.LifeOSSpacing.fabContentClearance
+                start = LifeOSSpacing.screenPadding,
+                end = LifeOSSpacing.screenPadding,
+                top = if (onBack != null) 8.dp else 12.dp,
+                bottom = LifeOSSpacing.fabContentClearance + 24.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                if (progress == null) {
-                    FirstBudgetCard(onSetBudget = { showBudgetSheet = true })
-                } else {
-                    BudgetCard(progress = progress, dailyAverage = dailyAverage, onEdit = { showBudgetSheet = true })
-                }
-            }
-
-            item {
-                LifeOSEyebrow("Recent transactions", modifier = Modifier.padding(horizontal = 4.dp))
-            }
-
-            if (expenses.isEmpty()) {
-                item {
-                    LifeOSEmptyState(
-                        icon = Icons.Filled.Payments,
-                        title = "No expenses yet",
-                        body = "Tap ＋ to log your coffee, a grocery run, or a bill payment.",
-                        actionLabel = "Add expense",
-                        onAction = { showAddSheet = true }
+            if (onBack == null) {
+                item(key = "header") {
+                    LifeOSScreenHeader(
+                        title = "Expenses",
+                        eyebrow = monthLabel,
+                        subtitle = "Private personal ledger · stays on your device.",
+                        modifier = Modifier.padding(horizontal = 0.dp)
                     )
                 }
             }
 
-            items(expenses, key = { it.id }) { expense ->
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        androidx.compose.material3.Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
-                        ) {
-                            Text(
-                                ExpenseCategories.emojiFor(expense.category),
-                                modifier = Modifier.padding(10.dp),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(
-                                expense.merchant ?: expense.category,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            if (expense.isAutomaticallyCaptured()) {
-                                AutoDetectedLabel()
+            item(key = "hero") {
+                if (progress == null) {
+                    FirstBudgetCard(
+                        spent = total,
+                        count = expenses.size,
+                        onSetBudget = { showBudgetSheet = true }
+                    )
+                } else {
+                    BudgetCard(
+                        progress = progress,
+                        dailyAverage = dailyAverage,
+                        onEdit = { showBudgetSheet = true }
+                    )
+                }
+            }
+
+            if (categoryTotals.isNotEmpty()) {
+                item(key = "categories") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LifeOSEyebrow("By category", modifier = Modifier.padding(horizontal = 2.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(categoryTotals, key = { it.first }) { (category, amount) ->
+                                LifeOSSurface(
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(ExpenseCategories.emojiFor(category), style = MaterialTheme.typography.titleMedium)
+                                        Column {
+                                            Text(
+                                                category,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                CurrencyFormatter.format(amount),
+                                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = LifeOSMonoFamily),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            Text(
-                                expense.category,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                        Text(CurrencyFormatter.format(expense.amount), style = MaterialTheme.typography.titleMedium)
                     }
                 }
+            }
+
+            item(key = "ledger-title") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    LifeOSEyebrow("Recent transactions")
+                    if (expenses.isNotEmpty()) {
+                        Text(
+                            "${expenses.size} entries",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (expenses.isEmpty()) {
+                item(key = "empty") {
+                    LifeOSSurface(Modifier.fillMaxWidth()) {
+                        LifeOSEmptyState(
+                            icon = Icons.Filled.Payments,
+                            title = "No expenses logged",
+                            body = "Tap ＋ to record a coffee, groceries, or a monthly bill.",
+                            actionLabel = "Log first expense",
+                            onAction = { showAddSheet = true }
+                        )
+                    }
+                }
+            }
+
+            items(expenses, key = { it.id }) { expense ->
+                ExpenseRowCard(expense)
             }
         }
     }
@@ -237,91 +300,219 @@ fun ExpensesScreen(onBack: (() -> Unit)? = null) {
     }
 }
 
-/**
- * Shown until a budget is set. A bar drawn against a number the user never chose
- * is the worst option here, so the first run gets a single honest action instead
- * of a progress indicator that is always full.
- */
 @Composable
-private fun FirstBudgetCard(onSetBudget: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("This Month", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(CurrencyFormatter.format(0.0), style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Set a monthly budget to see what is left as the month goes on.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Button(
-                onClick = onSetBudget,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+private fun ExpenseRowCard(expense: ExpenseEntity) {
+    LifeOSSurface(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(LifeOSRadius.medium))
+                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    ExpenseCategories.emojiFor(expense.category),
+                    style = MaterialTheme.typography.titleMedium
                 )
-            ) { Text("Set monthly budget") }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    expense.merchant ?: expense.category,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        expense.category,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "· ${DateTimeUtils.formatMinutes(expense.timeMinutes)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (expense.isAutomaticallyCaptured()) {
+                    AutoDetectedLabel()
+                }
+            }
+            Text(
+                CurrencyFormatter.format(expense.amount),
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = LifeOSMonoFamily),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
 
-/**
- * Budget progress for a budget the user set. The bar is clamped by
- * [BudgetProgress] and coloured with the primary colour, switching to the theme
- * error colour only once the spending is genuinely over — so the colour carries
- * meaning rather than decoration.
- */
+@Composable
+private fun FirstBudgetCard(spent: Double, count: Int, onSetBudget: () -> Unit) {
+    LifeOSHeroCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "MONTHLY SPEND",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LifeOSGoldBright
+                )
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(LifeOSRadius.pill))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .clickable(onClick = onSetBudget)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("expenses_set_budget_button")
+                ) {
+                    Text(
+                        "Set budget",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White
+                    )
+                }
+            }
+            Text(
+                CurrencyFormatter.format(spent),
+                style = MaterialTheme.typography.displaySmall.copy(fontFamily = LifeOSMonoFamily),
+                color = Color.White
+            )
+            Text(
+                if (count == 0) "Set a monthly budget to track your remaining headroom automatically."
+                else "$count transaction${if (count == 1) "" else "s"} logged · add a monthly cap to see remaining balance.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.85f)
+            )
+        }
+    }
+}
+
 @Composable
 private fun BudgetCard(progress: BudgetProgress, dailyAverage: Double, onEdit: () -> Unit) {
     val over = progress.isOverBudget
-    val barColor = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val percent = BudgetProgress.percentOfBudget(progress) ?: 0
+    val animatedFraction by animateFloatAsState(progress.fraction.coerceIn(0f, 1f), tween(550), label = "budgetBar")
     val status = if (over) {
         "${CurrencyFormatter.format(progress.overage)} over budget"
     } else {
         "${CurrencyFormatter.format(progress.remaining)} left"
     }
 
-    GlassCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("This Month", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val heroBrush = if (over) {
+        Brush.linearGradient(listOf(Color(0xFF7D241C), Color(0xFFA93728), Color(0xFFC85A32)))
+    } else {
+        Brush.linearGradient(listOf(Color(0xFF143B32), Color(0xFF1E5245), Color(0xFF286655)))
+    }
+
+    LifeOSHeroCard(brush = heroBrush) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (over) "OVER BUDGET" else "MONTHLY BUDGET",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (over) Color(0xFFFFD6CE) else LifeOSGoldBright
+                )
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(LifeOSRadius.pill))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .clickable(onClick = onEdit)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("expenses_edit_budget_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    Text("Edit", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                }
+            }
+
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                Text(CurrencyFormatter.format(progress.spent), style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    CurrencyFormatter.format(progress.spent),
+                    style = MaterialTheme.typography.displaySmall.copy(fontFamily = LifeOSMonoFamily),
+                    color = Color.White
+                )
                 Text(
                     "$percent%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = LifeOSMonoFamily),
+                    color = Color.White.copy(alpha = 0.90f)
                 )
             }
-            LinearProgressIndicator(
-                progress = { progress.fraction },
-                modifier = Modifier
+
+            Box(
+                Modifier
                     .fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                    .height(10.dp)
-                    .semantics { contentDescription = "$percent% of monthly budget used, $status" },
-                color = barColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                strokeCap = StrokeCap.Round
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ExpenseStat("Daily avg", CurrencyFormatter.format(dailyAverage))
-                ExpenseStat("Budget", CurrencyFormatter.format(progress.budget))
-                ExpenseStat(
-                    label = if (over) "Over" else "Left",
-                    value = if (over) CurrencyFormatter.format(progress.overage) else CurrencyFormatter.format(progress.remaining),
-                    valueColor = if (over) MaterialTheme.colorScheme.error else null
+                    .height(9.dp)
+                    .clip(RoundedCornerShape(LifeOSRadius.pill))
+                    .background(Color.White.copy(alpha = 0.22f))
+                    .semantics { contentDescription = "$percent% of monthly budget used, $status" }
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(animatedFraction)
+                        .height(9.dp)
+                        .clip(RoundedCornerShape(LifeOSRadius.pill))
+                        .background(if (over) Color(0xFFFFB5A7) else LifeOSGoldBright)
                 )
             }
-            androidx.compose.material3.TextButton(onClick = onEdit) { Text("Edit budget") }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(LifeOSRadius.medium))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                ExpenseHeroStat("Daily avg", CurrencyFormatter.format(dailyAverage))
+                ExpenseHeroStat("Budget", CurrencyFormatter.format(progress.budget))
+                ExpenseHeroStat(
+                    label = if (over) "Over" else "Remaining",
+                    value = if (over) CurrencyFormatter.format(progress.overage) else CurrencyFormatter.format(progress.remaining)
+                )
+            }
         }
     }
 }
 
-/** Marks an expense LifeOS filed from a payment notification. */
+@Composable
+private fun ExpenseHeroStat(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.72f))
+        Text(
+            value,
+            style = MaterialTheme.typography.titleSmall.copy(fontFamily = LifeOSMonoFamily),
+            color = Color.White
+        )
+    }
+}
+
 @Composable
 private fun AutoDetectedLabel() {
     Row(
@@ -333,7 +524,7 @@ private fun AutoDetectedLabel() {
             Icons.Filled.AutoAwesome,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.height(13.dp)
+            modifier = Modifier.size(13.dp)
         )
         Text(
             "Automatically detected",
@@ -343,67 +534,72 @@ private fun AutoDetectedLabel() {
     }
 }
 
-/**
- * Enter or change the monthly budget. Removing it is a first-class action, not a
- * side effect of clearing the field: "no budget" is a state the user chooses, and
- * it returns the screen to its first-run card.
- */
 @Composable
 private fun SetBudgetSheet(current: Double?, onDismiss: () -> Unit, onSave: (Double?) -> Unit) {
     var amountText by remember { mutableStateOf(current?.let { "%.0f".format(it) } ?: "") }
     val parsed = amountText.toDoubleOrNull()
 
-    androidx.compose.material3.ModalBottomSheet(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            Modifier.fillMaxWidth()
+            Modifier
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Monthly budget", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Applies to the current calendar month. LifeOS shows what is left as you spend.",
+                "Applies to the current calendar month. LifeOS calculates your remaining headroom locally.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("budget_amount_input"),
                 label = { Text("Amount (INR)") },
                 leadingIcon = { Text("₹", style = MaterialTheme.typography.titleMedium) },
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                shape = RoundedCornerShape(LifeOSRadius.medium)
             )
             Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                Button(
+                LifeOSSecondaryButton(
+                    text = "Cancel",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                LifeOSPrimaryButton(
+                    text = "Save budget",
                     onClick = { onSave(parsed) },
                     enabled = parsed != null && parsed > 0,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Save") }
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("budget_save_button")
+                )
             }
             if (current != null) {
-                androidx.compose.material3.TextButton(
+                TextButton(
                     onClick = { onSave(null) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Remove budget") }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Text("Remove budget", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun ExpenseStat(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color? = null) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleSmall, color = valueColor ?: MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -416,62 +612,87 @@ private fun AddExpenseSheet(
     var merchant by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(ExpenseCategories.ALL.first().name) }
 
-    androidx.compose.material3.ModalBottomSheet(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            Modifier.fillMaxWidth()
+            Modifier
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Add expense", style = MaterialTheme.typography.headlineSmall)
-            Text("Track your instant spending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Log expense", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                "Record a purchase into this month's ledger.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("expense_amount_input"),
                 label = { Text("Amount (INR)") },
                 leadingIcon = { Text("₹", style = MaterialTheme.typography.titleMedium) },
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                shape = RoundedCornerShape(LifeOSRadius.medium)
             )
             OutlinedTextField(
                 value = merchant,
                 onValueChange = { merchant = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("expense_merchant_input"),
                 label = { Text("Merchant or note (optional)") },
-                singleLine = true
+                singleLine = true,
+                shape = RoundedCornerShape(LifeOSRadius.medium)
             )
 
-            Text("Category", style = MaterialTheme.typography.labelLarge)
+            LifeOSEyebrow("Category")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ExpenseCategories.ALL) { cat ->
+                    val isSelected = selectedCategory == cat.name
                     GlassChip(
-                        selected = selectedCategory == cat.name,
+                        selected = isSelected,
                         modifier = Modifier.clickable { selectedCategory = cat.name }
                     ) {
-                        Text("${cat.emoji} ${cat.name}", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "${cat.emoji}  ${cat.name}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }
-            Text("Selected: $selectedCategory", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                Button(
+                LifeOSSecondaryButton(
+                    text = "Cancel",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                LifeOSPrimaryButton(
+                    text = "Save expense",
                     onClick = {
                         val amount = amountText.toDoubleOrNull() ?: 0.0
                         if (amount > 0) onSave(amount, selectedCategory, merchant.ifBlank { null })
                     },
                     enabled = amountText.toDoubleOrNull()?.let { it > 0 } == true,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Save") }
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("expense_save_button")
+                )
             }
         }
     }

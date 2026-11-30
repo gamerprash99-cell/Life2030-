@@ -21,11 +21,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -74,9 +75,12 @@ import com.lifeos.app.core.di.LocalServiceLocator
 import com.lifeos.app.core.util.MediaStorage
 import com.lifeos.app.ui.components.LifeOSCard
 import com.lifeos.app.ui.components.LifeOSEyebrow
+import com.lifeos.app.ui.components.LifeOSIconBadge
+import com.lifeos.app.ui.components.LifeOSIconButton
+import com.lifeos.app.ui.components.LifeOSPill
+import com.lifeos.app.ui.components.LifeOSPrimaryButton
 import com.lifeos.app.ui.components.LifeOSTopBar
 import com.lifeos.app.ui.components.ProfileAvatar
-import com.lifeos.app.ui.theme.LifeOSAccentLavender
 import com.lifeos.app.ui.theme.LifeOSSpacing
 import java.io.File
 import java.io.FileOutputStream
@@ -131,43 +135,102 @@ fun ProfileScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            LifeOSTopBar("You", "Your LifeOS space", onBack = onBack)
-            Column(Modifier.padding(horizontal = LifeOSSpacing.screenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                LifeOSCard(Modifier.fillMaxWidth(), tint = LifeOSAccentLavender) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ProfileAvatar(
-                            size = 72.dp,
-                            onClick = { photoPicker.launch(arrayOf("image/*")) }
-                        )
-                        Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                            Text(
-                                name?.takeIf { it.isNotBlank() } ?: "Your LifeOS Profile",
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+            LifeOSTopBar("You", "Your private sanctuary", onBack = onBack)
+            Column(
+                Modifier.padding(horizontal = LifeOSSpacing.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                LifeOSCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = MaterialTheme.colorScheme.primary
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ProfileAvatar(
+                                size = 76.dp,
+                                onClick = { photoPicker.launch(arrayOf("image/*")) }
                             )
-                            // The affordance belongs on the row the photo lives in,
-                            // stated once and held to one line so it cannot wrap into
-                            // a stack of text beside the avatar.
-                            Text(
-                                "Tap your photo to change it",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            Column(
+                                Modifier
+                                    .padding(start = 16.dp)
+                                    .weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    name?.takeIf { it.isNotBlank() } ?: "Your LifeOS Profile",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "Tap your photo to change it",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            LifeOSIconButton(
+                                icon = Icons.Filled.Edit,
+                                contentDescription = "Edit display name",
+                                onClick = { showNameDialog = true },
+                                modifier = Modifier.testTag("profile_edit_name_button")
                             )
                         }
-                        Surface(onClick = { showNameDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Edit display name", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(10.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LifeOSPill(
+                                text = "Private · On-device",
+                                tint = MaterialTheme.colorScheme.primary,
+                                icon = Icons.Filled.Lock
+                            )
+                            LifeOSPill(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
                         }
                     }
                 }
-                photoError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                photoError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 LifeOSEyebrow("Your space")
-                ProfileRow(Icons.Filled.Lock, "App Lock", "Protect LifeOS with your 4-digit PIN", onOpenAppLock)
-                ProfileRow(Icons.Filled.Backup, "Local Backup", "Your backup stays under your control", onOpenSettings)
-                ProfileRow(Icons.Filled.Settings, "Settings", "Preferences, reminders and privacy", onOpenSettings)
-                ProfileRow(Icons.Filled.Info, "About LifeOS", "Version ${BuildConfig.VERSION_NAME}", { showAboutDialog = true })
+                ProfileRow(
+                    icon = Icons.Filled.Lock,
+                    accent = MaterialTheme.colorScheme.primary,
+                    title = "App Lock",
+                    subtitle = "Protect LifeOS with your 4-digit PIN",
+                    testTag = "profile_app_lock_row",
+                    onClick = onOpenAppLock
+                )
+                ProfileRow(
+                    icon = Icons.Filled.Backup,
+                    accent = MaterialTheme.colorScheme.secondary,
+                    title = "Local Backup",
+                    subtitle = "Export & restore snapshots on this device",
+                    testTag = "profile_backup_row",
+                    onClick = onOpenSettings
+                )
+                ProfileRow(
+                    icon = Icons.Filled.Settings,
+                    accent = MaterialTheme.colorScheme.tertiary,
+                    title = "Settings",
+                    subtitle = "Appearance, reminders, and local privacy",
+                    testTag = "profile_settings_row",
+                    onClick = onOpenSettings
+                )
+                ProfileRow(
+                    icon = Icons.Filled.Info,
+                    accent = MaterialTheme.colorScheme.primary,
+                    title = "About LifeOS",
+                    subtitle = "Version ${BuildConfig.VERSION_NAME} · Offline-first",
+                    testTag = "profile_about_row",
+                    onClick = { showAboutDialog = true }
+                )
+                Spacer(Modifier.padding(bottom = 12.dp))
             }
         }
     }
@@ -406,16 +469,24 @@ private fun ProfilePhotoCropDialog(
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp)) {
-                    Text("Drag the window to position · corner dot to resize", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
-                    Button(
+                    Text(
+                        "Drag the window to position · corner dot to resize",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.65f)
+                    )
+                    LifeOSPrimaryButton(
+                        text = "Save photo",
                         onClick = {
-                            val f = fitRect ?: return@Button
-                            val c = cropRect ?: return@Button
+                            val f = fitRect ?: return@LifeOSPrimaryButton
+                            val c = cropRect ?: return@LifeOSPrimaryButton
                             onDone(cropToBitmap(bitmap, f, c))
                         },
                         enabled = fitRect != null && cropRect != null,
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
-                    ) { Text("Save photo") }
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .testTag("profile_crop_save_button")
+                    )
                 }
             }
         }
@@ -451,19 +522,46 @@ private fun cropToBitmap(bitmap: Bitmap, fit: Rect, crop: Rect): Bitmap {
 @Composable
 private fun ProfileRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
     title: String,
     subtitle: String,
+    testTag: String,
     onClick: () -> Unit
 ) {
-    LifeOSCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(14.dp)) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(10.dp))
+    LifeOSCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        onClick = onClick
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            LifeOSIconBadge(
+                icon = icon,
+                contentDescription = null,
+                tint = accent,
+                size = 44.dp
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Column(Modifier.padding(start = 12.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

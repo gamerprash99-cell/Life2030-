@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -40,9 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -61,10 +62,6 @@ import com.lifeos.app.ui.theme.LifeOSElevation
 import com.lifeos.app.ui.theme.LifeOSRadius
 import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 
-/**
- * A single item of the primary bottom navigation.
- * [route] is the navigation route of the top-level destination.
- */
 data class BottomNavItem(
     val screen: Screen,
     val label: String,
@@ -72,20 +69,6 @@ data class BottomNavItem(
     val unselectedIcon: ImageVector
 )
 
-/**
- * Ordered list backing the bottom navigation bar — the permanent LifeOS IA:
- * Home · Expenses · (Capture) · Habits · Life. Capture is not a stateful tab;
- * it is the raised centre action that opens the full-window Capture hub.
- *
- * Expenses replaced Notes here when the Notes module was permanently retired
- * from the product (see UPDATE.md): spending is a daily surface, and the
- * wallet tab is the second thing a user reaches for after Home. The Notes
- * route, screens and entry points no longer exist anywhere in the app.
- *
- * Profile/Settings/App Lock/backup remain reachable from the Home avatar and
- * the Life header; keeping "You" out of the bar leaves the five primary
- * destinations room to breathe without a second navigation control.
- */
 internal val bottomNavItems = listOf(
     BottomNavItem(Screen.Home, "Home", Icons.Filled.Home, Icons.Outlined.Home),
     BottomNavItem(Screen.Expenses, "Expenses", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
@@ -97,17 +80,11 @@ internal val bottomNavItems = listOf(
 fun LifeOSBottomBar(navController: NavHostController) {
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
-    // True while the visible destination lives INSIDE the tabs graph. False on
-    // an overlay stacked above the tabs (Profile, Habit Detail, Expenses, …).
     val isOnTab = destination?.hierarchy?.any { it.route == ROOT_TABS_GRAPH } == true
 
-    val pillShape = RoundedCornerShape(LifeOSRadius.xlarge)
-    // Index after which the raised centre action is inserted, so the bar reads
-    // Home · Expenses · ＋ · Habits · Life.
+    val dockShape = RoundedCornerShape(LifeOSRadius.xlarge)
     val centerAfterIndex = bottomNavItems.size / 2 - 1
 
-    // Transparent outer slot: only the pill itself is painted, so it floats on
-    // the page background with margin from the screen edges.
     Surface(color = Color.Transparent) {
         Box(
             Modifier
@@ -119,34 +96,37 @@ fun LifeOSBottomBar(navController: NavHostController) {
                 Modifier
                     .fillMaxWidth()
                     .liquidGlass(
-                        shape = pillShape,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
-                        elevation = 16.dp
+                        shape = dockShape,
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                        elevation = 14.dp
                     )
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 bottomNavItems.forEachIndexed { index, item ->
                     val selected = destination?.hierarchy?.any { it.route == item.screen.route } == true
-                    BottomNavEntry(item = item, selected = selected, onClick = {
-                        if (isOnTab) {
-                            // Tab → tab: identical semantics to an in-screen
-                            // tab link, so the two can never disagree.
-                            navController.switchTab(item.screen.route)
-                        } else if (!navController.popBackStack(item.screen.route, false)) {
-                            navController.navigate(item.screen.route) { launchSingleTop = true }
-                        }
-                    }, modifier = Modifier.weight(1f))
+                    BottomNavEntry(
+                        item = item,
+                        selected = selected,
+                        onClick = {
+                            if (isOnTab) {
+                                navController.switchTab(item.screen.route)
+                            } else if (!navController.popBackStack(item.screen.route, false)) {
+                                navController.navigate(item.screen.route) { launchSingleTop = true }
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bottom_nav_${item.label.lowercase()}")
+                    )
 
-                    // The Capture action sits at the centre of the primary tabs.
-                    // It is intentionally NOT a [BottomNavItem]: it opens a
-                    // full-screen flow rather than switching tabs, so it must
-                    // not join the tab selection model.
                     if (index == centerAfterIndex) {
                         CaptureCenterButton(
                             onClick = { navController.navigate(Screen.Capture.route) { launchSingleTop = true } },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("bottom_nav_capture")
                         )
                     }
                 }
@@ -155,7 +135,6 @@ fun LifeOSBottomBar(navController: NavHostController) {
     }
 }
 
-/** One tappable bottom-nav entry: stacked icon + label, with a pill when selected. */
 @Composable
 private fun BottomNavEntry(
     item: BottomNavItem,
@@ -164,9 +143,14 @@ private fun BottomNavEntry(
     modifier: Modifier = Modifier
 ) {
     val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = spring(stiffness = 500f),
         label = "bottomNavColor"
+    )
+    val pillBg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        animationSpec = spring(stiffness = 500f),
+        label = "bottomNavBg"
     )
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -180,31 +164,19 @@ private fun BottomNavEntry(
     Column(
         modifier = modifier
             .scale(pressedScale)
-            .then(
-                if (selected) {
-                    // The active tab is a solid clay pill — loud enough that
-                    // "where am I" is never a guess, but deliberately NOT the
-                    // identity gradient: that stays reserved for Capture, the
-                    // hero and the AI orb so it keeps meaning "this is LifeOS".
-                    // Solid clay also holds the label at 5.4:1, where the
-                    // gradient's gold end would drop white text under 4.5:1.
-                    Modifier
-                        .clip(entryShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                } else {
-                    Modifier
-                        .clip(entryShape)
-                        .background(if (pressed) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
-                }
-            )
-            .semantics { this.role = Role.Tab; this.selected = selected }
+            .clip(entryShape)
+            .background(if (pressed && !selected) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else pillBg)
+            .semantics {
+                this.role = Role.Tab
+                this.selected = selected
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick
             )
-            .defaultMinSize(minHeight = 56.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .defaultMinSize(minHeight = 54.dp)
+            .padding(horizontal = 4.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
@@ -212,11 +184,11 @@ private fun BottomNavEntry(
             if (selected) item.selectedIcon else item.unselectedIcon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(23.dp)
+            modifier = Modifier.size(22.dp)
         )
         Text(
             item.label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -226,37 +198,33 @@ private fun BottomNavEntry(
     }
 }
 
-/**
- * The raised centre action. A lit gradient disc, sized like a tab slot so it
- * lines up with the surrounding labels, opening the full-screen Capture hub.
- * Kept out of [bottomNavItems] on purpose: it navigates rather than selects.
- */
 @Composable
 private fun CaptureCenterButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressedScale by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
+        targetValue = if (pressed) 0.90f else 1f,
         animationSpec = spring(stiffness = 900f),
         label = "captureCenterPress"
     )
     Box(
-        modifier = modifier.defaultMinSize(minHeight = 56.dp),
+        modifier = modifier.defaultMinSize(minHeight = 54.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             Modifier
-                .size(52.dp)
+                .size(50.dp)
                 .scale(pressedScale)
                 .shadow(
                     elevation = LifeOSElevation.floating,
                     shape = CircleShape,
                     clip = false,
-                    ambientColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = LifeOSElevation.shadowAlphaRest),
-                    spotColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = LifeOSElevation.shadowAlphaLift)
+                    ambientColor = LocalLifeOSSemanticColors.current.shadow.copy(alpha = 0.16f),
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
                 )
                 .clip(CircleShape)
                 .background(prismBrush())
+                .border(1.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
                 .semantics {
                     role = Role.Button
                     contentDescription = "Open capture"
@@ -268,7 +236,7 @@ private fun CaptureCenterButton(onClick: () -> Unit, modifier: Modifier = Modifi
                 Icons.Filled.Add,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(26.dp)
             )
         }
     }

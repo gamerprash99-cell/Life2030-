@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
@@ -52,28 +51,9 @@ import com.lifeos.app.ui.theme.PrismSky
 import com.lifeos.app.ui.theme.PrismSpectrum
 
 /**
- * Lumen — the app's surface material.
- *
- * A soft **matte** object: opaque, warm and physical, sitting on the canvas
- * rather than floating over it. v4 painted a frosted lens; v5 paints a thing
- * you could pick up. Depth comes from a long, low shadow and a single warm
- * hairline — there is no backdrop blur, no specular sheen and no bright rim.
- *
- *  1. an opaque vertical fill, a hair lighter at the top where the lamp falls
- *     and flat at the foot,
- *  2. an optional [tint] overlay, a whisper of the accent colour beside it,
- *  3. a faint upper wash — matte surfaces catch light, they do not glint,
- *  4. a pooled base shadow, the object settling into the desk,
- *  5. one warm hairline around the whole shape.
- *
- * When [interactive] is true the surface reacts to touch through scale and a
- * lifted shadow. Because the sheet is matte it does *not* brighten on press —
- * the physical movement is the feedback. Callers animate the scale themselves
- * through the same press signal — [LiquidGlassSurface], [LiquidGlassButton] and
- * [LifeOSCard] already do.
- *
- * All surfaces share one token set and one ambient wash, which is what makes
- * separate cards read as one material instead of separate controls.
+ * Atelier Botanical Tactile Card Surface — crisp elevated gallery paper
+ * with a refined directional border, gentle ambient shadow, and subtle
+ * top-light wash. Keeps all legacy `liquidGlass` call-site signatures intact.
  */
 @Composable
 fun Modifier.liquidGlass(
@@ -81,33 +61,31 @@ fun Modifier.liquidGlass(
     tint: Color? = null,
     interactive: Boolean = false,
     pressed: Boolean = false,
-    elevation: Dp = 6.dp
+    elevation: Dp = 4.dp
 ): Modifier {
     val glass = LocalGlassColors.current
-    // Depth is neutral; the material, not the shadow, carries the brand.
     val shadowBase = LocalLifeOSSemanticColors.current.shadow
     val lift = if (pressed) 1f else 0f
     return this
         .shadow(
-            elevation = if (pressed) elevation * 1.35f else elevation,
+            elevation = if (pressed) elevation * 1.4f else elevation,
             shape = shape,
-            ambientColor = shadowBase.copy(alpha = 0.14f + 0.05f * lift),
-            spotColor = shadowBase.copy(alpha = 0.22f + 0.08f * lift)
+            ambientColor = shadowBase.copy(alpha = 0.08f + 0.04f * lift),
+            spotColor = shadowBase.copy(alpha = 0.14f + 0.06f * lift)
         )
         .clip(shape)
         .drawBehind {
             val w = size.width
             val h = size.height
-            val rimPath = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+            val rimPath = Path().apply {
+                addOutline(shape.createOutline(size, layoutDirection, this@drawBehind))
+            }
 
-            // 1. The sheet: an opaque matte fill, a hair lighter at the top where
-            //    the lamp falls, settling to the flat token colour at the foot.
-            //    Matte, so it never brightens on press — the scale and shadow
-            //    carry the touch instead.
+            // 1. Tactile opaque paper fill with subtle top lighting
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        lerp(glass.surface, Color.White, 0.03f + 0.04f * lift),
+                        lerp(glass.surface, Color.White, 0.025f + 0.02f * lift),
                         glass.surface
                     ),
                     startY = 0f,
@@ -117,58 +95,39 @@ fun Modifier.liquidGlass(
                 size = Size(w, h)
             )
 
-            // 2. The tint: a whisper of the accent colour of the content beside
-            //    the surface, so a tinted card reads as related without shouting.
+            // 2. Whisper-subtle accent tint wash when tinted
             if (tint != null) {
                 drawRect(
-                    color = tint.copy(alpha = 0.06f + 0.06f * lift),
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            tint.copy(alpha = 0.055f + 0.04f * lift),
+                            tint.copy(alpha = 0.015f + 0.02f * lift)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(w, h)
+                    ),
                     topLeft = Offset.Zero,
                     size = Size(w, h)
                 )
             }
 
-            // 3. A faint upper wash. A matte object catches light; it does not
-            //    glint. Kept to a whisper so it can never read as a specular
-            //    highlight the way v4's liquid sheen did.
-            drawRect(
+            // 3. Soft directional rim hairline (luminous top edge, subtle base)
+            drawPath(
+                path = rimPath,
                 brush = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to glass.sheen.copy(alpha = glass.sheen.alpha * (0.50f + 0.30f * lift)),
-                        0.18f to Color.Transparent
+                    colors = listOf(
+                        glass.topEdge.copy(alpha = (glass.topEdge.alpha * 0.7f).coerceAtMost(1f)),
+                        glass.border,
+                        glass.border.copy(alpha = (glass.border.alpha * 1.15f).coerceAtMost(1f))
                     ),
                     startY = 0f,
                     endY = h
                 ),
-                topLeft = Offset.Zero,
-                size = Size(w, h)
+                style = Stroke(1.dp.toPx())
             )
-
-            // 4. The pooled base shadow: the object settling into the desk.
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.62f to Color.Transparent,
-                        1f to glass.innerShadow.copy(alpha = glass.innerShadow.alpha + 0.08f * lift)
-                    ),
-                    startY = 0f,
-                    endY = h
-                ),
-                topLeft = Offset.Zero,
-                size = Size(w, h)
-            )
-
-            // 5. One warm hairline all the way round. A physical object has a
-            //    single edge — not v4's bright top rim and deeper dark foot.
-            drawPath(rimPath, glass.border, style = Stroke(1.dp.toPx()))
         }
 }
 
-/**
- * A matte sheet with optional press reactivity: opaque, warm and, when
- * [onClick] is set, reacting to touch with a spring scale, a lifted shadow and
- * a strengthening accent tint. It deliberately does not brighten on press —
- * a matte object doesn't, so the movement carries the feedback instead.
- */
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
@@ -181,7 +140,7 @@ fun LiquidGlassSurface(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.97f else 1f,
+        targetValue = if (pressed && onClick != null) 0.975f else 1f,
         animationSpec = spring(stiffness = 800f, dampingRatio = 0.8f),
         label = "liquidPressScale"
     )
@@ -189,7 +148,11 @@ fun LiquidGlassSurface(
         modifier = modifier
             .then(if (onClick != null) Modifier.scale(scale) else Modifier)
             .liquidGlass(shape = shape, tint = tint, interactive = onClick != null, pressed = pressed)
-            .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                } else Modifier
+            )
             .padding(contentPadding)
     ) { content() }
 }
@@ -205,7 +168,7 @@ fun LiquidGlassChip(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
+        targetValue = if (pressed) 0.95f else 1f,
         animationSpec = spring(stiffness = 900f),
         label = "chipPress"
     )
@@ -217,7 +180,8 @@ fun LiquidGlassChip(
                 shape = shape,
                 tint = selectRich(selected, tint),
                 interactive = onClick != null,
-                pressed = pressed
+                pressed = pressed,
+                elevation = if (selected) 3.dp else 1.dp
             )
             .then(
                 if (onClick != null) {
@@ -229,7 +193,6 @@ fun LiquidGlassChip(
     ) { content() }
 }
 
-/** A fully-rounded matte button. [prominent] wears the identity gradient. */
 @Composable
 fun LiquidGlassButton(
     text: String,
@@ -251,27 +214,33 @@ fun LiquidGlassButton(
             if (prominent) {
                 Modifier
                     .shadow(
-                        elevation = if (pressed) 18.dp else 12.dp,
+                        elevation = if (pressed) 12.dp else 8.dp,
                         shape = shape,
-                        ambientColor = PrismIndigo.copy(alpha = 0.30f),
-                        spotColor = PrismSky.copy(alpha = 0.26f)
+                        ambientColor = PrismIndigo.copy(alpha = 0.25f),
+                        spotColor = PrismSky.copy(alpha = 0.22f)
                     )
                     .clip(shape)
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                lerp(PrismIndigo, Color.White, 0.12f * if (pressed) 1f else 0f),
-                                lerp(PrismSky, Color.White, 0.10f * if (pressed) 1f else 0f)
+                                lerp(PrismIndigo, Color.White, 0.08f * if (pressed) 1f else 0f),
+                                lerp(PrismSky, Color.White, 0.08f * if (pressed) 1f else 0f)
                             )
                         )
                     )
             } else {
-                Modifier.liquidGlass(shape = shape, tint = MaterialTheme.colorScheme.primary, interactive = true, pressed = pressed)
+                Modifier.liquidGlass(
+                    shape = shape,
+                    tint = MaterialTheme.colorScheme.primary,
+                    interactive = true,
+                    pressed = pressed,
+                    elevation = 2.dp
+                )
             }
         )
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .defaultMinSize(minHeight = LifeOSSpacing.minTouchTarget)
-        .padding(horizontal = 22.dp, vertical = 15.dp)
+        .padding(horizontal = 22.dp, vertical = 14.dp)
     Box(modifier = baseModifier, contentAlignment = Alignment.Center) {
         Text(
             text,
@@ -281,14 +250,6 @@ fun LiquidGlassButton(
     }
 }
 
-/**
- * The floating primary action. The [prominent] variant is the identity orb —
- * the one place a circular surface wears the gradient. Because it is a matte
- * object it gets no specular sweep and no dual-tone rim (those belonged to the
- * v4 lens): just the gradient, one warm hairline and the shared shadow. The
- * regular variant is the bare matte sheet, tinted with the primary accent.
- * Both press with a spring scale.
- */
 @Composable
 fun LiquidGlassFab(
     icon: ImageVector,
@@ -305,7 +266,6 @@ fun LiquidGlassFab(
         label = "fabPress"
     )
     val shape = CircleShape
-    val glass = LocalGlassColors.current
     val shadowBase = LocalLifeOSSemanticColors.current.shadow
 
     val visual = if (prominent) {
@@ -313,23 +273,30 @@ fun LiquidGlassFab(
             .shadow(
                 elevation = if (pressed) LifeOSElevation.floating else LifeOSElevation.raised,
                 shape = shape,
-                ambientColor = shadowBase.copy(alpha = LifeOSElevation.shadowAlphaRest),
-                spotColor = shadowBase.copy(alpha = LifeOSElevation.shadowAlphaLift)
+                ambientColor = shadowBase.copy(alpha = 0.16f),
+                spotColor = PrismIndigo.copy(alpha = 0.30f)
             )
             .clip(shape)
             .background(prismBrush())
             .drawBehind {
-                val rimPath = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
-                drawPath(rimPath, glass.border, style = Stroke(1.dp.toPx()))
+                val rimPath = Path().apply {
+                    addOutline(shape.createOutline(size, layoutDirection, this@drawBehind))
+                }
+                drawPath(rimPath, Color.White.copy(alpha = 0.22f), style = Stroke(1.2.dp.toPx()))
             }
     } else {
-        Modifier.liquidGlass(shape = shape, tint = MaterialTheme.colorScheme.primary, interactive = true, pressed = pressed)
+        Modifier.liquidGlass(
+            shape = shape,
+            tint = MaterialTheme.colorScheme.primary,
+            interactive = true,
+            pressed = pressed
+        )
     }
 
     Box(
         modifier = modifier
             .scale(scale)
-            .size(60.dp)
+            .size(58.dp)
             .then(visual)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -338,12 +305,11 @@ fun LiquidGlassFab(
             icon,
             contentDescription,
             tint = if (prominent) Color.White else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(25.dp)
         )
     }
 }
 
-/** Selected glass chips carry a stronger tint; unselected ones hold the bare frost. */
 @Composable
 private fun selectRich(selected: Boolean, tint: Color?): Color? {
     if (tint == null) return if (selected) MaterialTheme.colorScheme.primary else null
@@ -351,15 +317,8 @@ private fun selectRich(selected: Boolean, tint: Color?): Color? {
 }
 
 /**
- * The one identity gradient — clay -> amber -> bronze — for the few identity
- * moments in the app: the hero, the Capture action and the AI orb. Every other
- * surface is a flat token colour, so seeing this gradient always means "this is
- * LifeOS itself" and never "this is decoration". The stops are chosen deep
- * enough to carry white text and icons at AA; see `Color.kt`.
- *
- * [horizontal] runs it left-to-right for bars and buttons (a two-stop, tighter
- * sweep that stays legible behind a label); [alpha] fades the whole sweep for
- * use as a wash behind content.
+ * Signature Atelier Botanical gradient: Deep Botanical Pine -> Moss Emerald -> Burnished Terracotta.
+ * Every stop maintains WCAG AA+ contrast beneath crisp white labels and icons.
  */
 fun prismBrush(horizontal: Boolean = false, alpha: Float = 1f): Brush {
     val stops = if (horizontal) listOf(PrismIndigo, PrismSky) else PrismSpectrum
@@ -368,13 +327,8 @@ fun prismBrush(horizontal: Boolean = false, alpha: Float = 1f): Brush {
 }
 
 /**
- * The warm wash behind the whole app — the light the matte surfaces sit in.
- * Paints the theme background, three soft clay / amber / sage hazes and a
- * gentle vignette that keeps the edges calm so content never floats against a
- * hot border.
- *
- * Washes are painted with DrawScope radial gradients, not image assets, so they
- * cost no downloads, scale to any screen and sub-pixel smoothly in both themes.
+ * Calm atmospheric backdrop behind every screen — warm sunlit alabaster (or deep obsidian pine)
+ * washed with three delicate organic radial halos of eucalyptus, terracotta sun, and gold mist.
  */
 @Composable
 fun LifeOSAmbientBackground(
@@ -384,7 +338,7 @@ fun LifeOSAmbientBackground(
     val scheme = MaterialTheme.colorScheme
     val glow = LocalAmbientGlowColors.current
     val baseTop = scheme.background
-    val baseBottom = lerp(scheme.background, scheme.primaryContainer, 0.22f)
+    val baseBottom = lerp(scheme.background, scheme.surfaceVariant, 0.35f)
 
     Box(
         modifier
@@ -397,65 +351,44 @@ fun LifeOSAmbientBackground(
                 .drawBehind {
                     val w = size.width
                     val h = size.height
-                    // Indigo glow, top-left.
+                    // Soft botanical pine aura, upper-left
                     drawCircle(
                         brush = Brush.radialGradient(
                             colorStops = arrayOf(
                                 0f to glow.primary,
                                 1f to glow.primary.copy(alpha = 0f)
                             ),
-                            center = Offset(w * 0.06f, h * 0.02f),
+                            center = Offset(w * 0.08f, h * 0.04f),
                             radius = w * 0.85f
                         ),
                         radius = w * 0.85f,
-                        center = Offset(w * 0.06f, h * 0.02f)
+                        center = Offset(w * 0.08f, h * 0.04f)
                     )
-                    // Violet glow, top-right.
+                    // Warm terracotta sun haze, upper-right
                     drawCircle(
                         brush = Brush.radialGradient(
                             colorStops = arrayOf(
                                 0f to glow.secondary,
                                 1f to glow.secondary.copy(alpha = 0f)
                             ),
-                            center = Offset(w * 1.00f, h * 0.12f),
+                            center = Offset(w * 0.96f, h * 0.14f),
                             radius = w * 0.72f
                         ),
                         radius = w * 0.72f,
-                        center = Offset(w * 1.00f, h * 0.12f)
+                        center = Offset(w * 0.96f, h * 0.14f)
                     )
-                    // Sky glow, bottom centre.
+                    // Antique gold glow, lower-center
                     drawCircle(
                         brush = Brush.radialGradient(
                             colorStops = arrayOf(
                                 0f to glow.tertiary,
                                 1f to glow.tertiary.copy(alpha = 0f)
                             ),
-                            center = Offset(w * 0.55f, h * 1.06f),
-                            radius = h * 0.72f
+                            center = Offset(w * 0.45f, h * 1.02f),
+                            radius = h * 0.60f
                         ),
-                        radius = h * 0.72f,
-                        center = Offset(w * 0.55f, h * 1.06f)
-                    )
-                }
-        )
-        // Vignette: settle the edges back toward the background colour so the
-        // glows never reach the system bars hot.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val w = size.width
-                    val h = size.height
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Transparent,
-                                0.72f to Color.Transparent,
-                                1f to baseTop.copy(alpha = 0.35f)
-                            ),
-                            center = Offset(w * 0.5f, h * 0.5f),
-                            radius = (w.coerceAtLeast(h) * 0.72f)
-                        )
+                        radius = h * 0.60f,
+                        center = Offset(w * 0.45f, h * 1.02f)
                     )
                 }
         )
