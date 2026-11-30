@@ -85,6 +85,9 @@ sealed class Screen(val route: String) {
      */
     object AudioCapture : Screen("capture/audio")
 
+    /** Microphone recording with automatic Gemini audio transcription. */
+    object AudioTranscribe : Screen("capture/transcribe")
+
     /** The full-window player for one saved voice capture. */
     object AudioPlayer : Screen("audio/{captureId}") {
         fun createRoute(captureId: String) = "audio/$captureId"

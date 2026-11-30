@@ -28,13 +28,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Mood
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
@@ -79,7 +82,8 @@ import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 fun CaptureHubScreen(
     onClose: () -> Unit,
     onOpenCamera: () -> Unit,
-    onOpenAudio: () -> Unit
+    onOpenAudio: () -> Unit,
+    onOpenTranscribe: () -> Unit = onOpenAudio
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: CaptureViewModel = viewModel(
@@ -175,6 +179,67 @@ fun CaptureHubScreen(
                     }
                 }
                 item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(LifeOSRadius.xlarge))
+                            .liquidGlass(
+                                shape = RoundedCornerShape(LifeOSRadius.xlarge),
+                                tint = MaterialTheme.colorScheme.primary,
+                                interactive = true
+                            )
+                            .clickable(onClick = onOpenTranscribe)
+                            .padding(18.dp)
+                            .testTag("capture_transcribe_tile"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(LifeOSRadius.medium))
+                                .background(prismBrush()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Mic,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "Transcribe Audio",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Icon(
+                                    Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                            Text(
+                                "Speak into your microphone and transcribe with Gemini",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
                         CaptureTile(Icons.Filled.CameraAlt, "Photo", "Snap a moment", MaterialTheme.colorScheme.primary, onOpenCamera, Modifier.weight(1f).testTag("capture_photo_tile"))
                         CaptureTile(Icons.Filled.Videocam, "Video", "Record a clip", MaterialTheme.colorScheme.secondary, onOpenCamera, Modifier.weight(1f).testTag("capture_video_tile"))
@@ -185,7 +250,7 @@ fun CaptureHubScreen(
                         CaptureTile(
                             Icons.Filled.GraphicEq,
                             "Voice",
-                            "Voice memo",
+                            "Memo & transcript",
                             LocalLifeOSSemanticColors.current.success,
                             onOpenAudio,
                             Modifier.weight(1f).testTag("capture_voice_tile")

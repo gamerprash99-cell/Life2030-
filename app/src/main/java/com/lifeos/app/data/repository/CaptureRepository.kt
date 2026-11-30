@@ -69,6 +69,13 @@ class CaptureRepository(
         dao.upsert(existing.copy(isFavorite = favorite))
     }
 
+    suspend fun updateText(id: String, text: String) = withContext(io) {
+        val existing = dao.getById(id) ?: return@withContext
+        val tags = existing.tagsCsv.split(",").filter { it.isNotBlank() }.toMutableSet()
+        tags.add("transcribed")
+        dao.upsert(existing.copy(text = text.trim().takeIf { it.isNotEmpty() }, tagsCsv = tags.joinToString(",")))
+    }
+
     /** Deletes the capture and the file it owns, if any. */
     suspend fun delete(id: String) = withContext(io) {
         dao.getById(id)?.filePath?.let { MediaStorage.deleteIfExists(it) }

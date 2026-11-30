@@ -91,7 +91,12 @@ fun LifeTimelineScreen(
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: LifeTimelineViewModel = viewModel(
-        factory = LambdaViewModelFactory { LifeTimelineViewModel(locator.buildLifeTimelineUseCase) }
+        factory = LambdaViewModelFactory {
+            LifeTimelineViewModel(
+                buildTimeline = locator.buildLifeTimelineUseCase,
+                buildHabitTrend = locator.buildHabitTrend30DaysUseCase
+            )
+        }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
@@ -107,12 +112,15 @@ fun LifeTimelineScreen(
 
     val rows = remember(state.sections) { state.sections.toRows() }
 
+    val showHabitTrend = state.query.isBlank() && state.habitTrend != null
+    val leadingItemCount = if (showHabitTrend) 2 else 1
+
     // Scroll to a day the user picked, once its page has actually loaded.
-    LaunchedEffect(pendingScrollToDay, rows) {
+    LaunchedEffect(pendingScrollToDay, rows, leadingItemCount) {
         val target = pendingScrollToDay ?: return@LaunchedEffect
         val index = rows.indexOfFirst { it is LifeTimelineRow.Day && it.section.epochDay == target }
         if (index >= 0) {
-            listState.animateScrollToItem(index)
+            listState.animateScrollToItem(index + leadingItemCount)
             pendingScrollToDay = null
         }
     }
@@ -136,6 +144,18 @@ fun LifeTimelineScreen(
                     onOpenSearch = onOpenSearch,
                     onPickDate = { showDatePicker = true }
                 )
+            }
+
+            if (showHabitTrend) {
+                state.habitTrend?.let { trendSummary ->
+                    item(key = "life_habit_trend") {
+                        HabitCompletionTrendCard(
+                            summary = trendSummary,
+                            todayEpochDay = todayEpochDay,
+                            modifier = Modifier.padding(top = LifeOSSpacing.md)
+                        )
+                    }
+                }
             }
 
             when {

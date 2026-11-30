@@ -5,6 +5,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lifeos.app.core.shortcuts.AppShortcut
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -103,9 +105,33 @@ fun ComposerWindowOwner() {
  */
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
-fun LifeOSNavHost() {
+fun LifeOSNavHost(
+    pendingShortcut: AppShortcut? = null,
+    onConsumeShortcut: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
+
+    LaunchedEffect(pendingShortcut) {
+        val shortcut = pendingShortcut ?: return@LaunchedEffect
+        when (shortcut) {
+            AppShortcut.ADD_HABIT -> {
+                navController.switchTab(Screen.Habits.route)
+                navController.navigate(Screen.HabitEditor.createRoute(wizard = false)) {
+                    launchSingleTop = true
+                }
+            }
+            AppShortcut.OPEN_CAMERA -> {
+                navController.navigate(Screen.Snap.route) {
+                    launchSingleTop = true
+                }
+            }
+            AppShortcut.CHECK_TIMELINE -> {
+                navController.switchTab(Screen.Life.route)
+            }
+        }
+        onConsumeShortcut()
+    }
 
     // The Diary composer is the app's only full-screen text surface and it
     // consumes the window's bottom inset itself (see DiaryEditorScreen). While it is
@@ -168,7 +194,8 @@ fun LifeOSNavHost() {
                                 navController.navigate(routeForTimelineItem(item)) { launchSingleTop = true }
                             },
                             onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } },
-                            onOpenAi = { navController.navigate(Screen.AiAssistant.route) { launchSingleTop = true } }
+                            onOpenAi = { navController.navigate(Screen.AiAssistant.route) { launchSingleTop = true } },
+                            onOpenTranscribe = { navController.navigate(Screen.AudioTranscribe.route) { launchSingleTop = true } }
                         )
                     }
 
@@ -243,18 +270,29 @@ fun LifeOSNavHost() {
                     CaptureHubScreen(
                         onClose = { navController.popBackStack() },
                         onOpenCamera = { navController.navigate(Screen.Snap.route) { launchSingleTop = true } },
-                        onOpenAudio = { navController.navigate(Screen.AudioCapture.route) { launchSingleTop = true } }
+                        onOpenAudio = { navController.navigate(Screen.AudioCapture.route) { launchSingleTop = true } },
+                        onOpenTranscribe = { navController.navigate(Screen.AudioTranscribe.route) { launchSingleTop = true } }
                     )
                 }
 
-                // ---- Voice: record, then play back what was recorded --------
+                // ---- Voice: record, transcribe with Gemini, and play back ----
                 composable(Screen.AudioCapture.route) {
                     AudioRecorderScreen(
+                        autoTranscribe = false,
                         onClose = { navController.popBackStack() },
                         onSaved = { captureId ->
-                            // Land on the saved clip's player, with the Capture
-                            // hub popped: the recording flow is finished, so Back
-                            // from the player returns to wherever the user was.
+                            navController.popBackStack(Screen.Capture.route, inclusive = true)
+                            navController.navigate(Screen.AudioPlayer.createRoute(captureId)) {
+                                launchSingleTop = true
+                            }
+                        }
+                    )
+                }
+                composable(Screen.AudioTranscribe.route) {
+                    AudioRecorderScreen(
+                        autoTranscribe = true,
+                        onClose = { navController.popBackStack() },
+                        onSaved = { captureId ->
                             navController.popBackStack(Screen.Capture.route, inclusive = true)
                             navController.navigate(Screen.AudioPlayer.createRoute(captureId)) {
                                 launchSingleTop = true

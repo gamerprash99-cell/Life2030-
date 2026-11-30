@@ -1,17 +1,31 @@
 package com.lifeos.app.ui.capture
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,11 +38,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lifeos.app.core.ai.AudioTranscriber
+import com.lifeos.app.core.ai.TranscriptionResult
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
 import com.lifeos.app.core.media.VoiceAudioPlayer
@@ -39,10 +60,15 @@ import com.lifeos.app.data.db.entities.CaptureEntity
 import com.lifeos.app.data.repository.CaptureRepository
 import com.lifeos.app.ui.components.LifeOSAudioPlayer
 import com.lifeos.app.ui.components.LifeOSEmptyState
+import com.lifeos.app.ui.components.LifeOSIconBadge
 import com.lifeos.app.ui.components.LifeOSIconButton
 import com.lifeos.app.ui.components.LifeOSLoadingState
+import com.lifeos.app.ui.components.LifeOSPrimaryButton
+import com.lifeos.app.ui.components.LifeOSSecondaryButton
 import com.lifeos.app.ui.components.LifeOSSurface
+import com.lifeos.app.ui.theme.LifeOSRadius
 import com.lifeos.app.ui.theme.LifeOSSpacing
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,21 +79,17 @@ import java.io.File
 data class AudioPlayerUiState(
     val loading: Boolean = true,
     val capture: CaptureEntity? = null,
+    val transcription: TranscriptionUiState = TranscriptionUiState.Idle,
     val deleted: Boolean = false
 )
 
 /**
- * The voice capture player.
- *
- * Reads the row the recorder wrote and hands the file to the app's single audio
- * transport, so a clip started here and a clip started on the timeline can
- * never play at the same time. Deleting removes both the row and its file — the
- * existing [CaptureRepository.delete] contract — which is also what removes the
- * entry from the Life timeline.
+ * The voice capture player, with on-demand Gemini audio transcription.
  */
 class AudioPlayerViewModel(
     private val captureRepository: CaptureRepository,
     private val player: VoiceAudioPlayer,
+    private val transcriber: AudioTranscriber,
     private val captureId: String
 ) : ViewModel() {
 
@@ -94,6 +116,31 @@ class AudioPlayerViewModel(
     /** Called by the screen's ticker while a clip is playing. */
     fun tickPlayback() = player.tick()
 
+    fun transcribe() {
+        val capture = _ui.value.capture ?: return
+        val path = capture.filePath ?: return
+        if (_ui.value.transcription is TranscriptionUiState.Loading) return
+        _ui.update { it.copy(transcription = TranscriptionUiState.Loading) }
+        viewModelScope.launch {
+            when (val result = transcriber.transcribe(path, capture.mimeType ?: "audio/mp4")) {
+                is TranscriptionResult.Success -> {
+                    runCatching { captureRepository.updateText(capture.id, result.text) }
+                    val refreshed = runCatching { captureRepository.getById(capture.id) }.getOrNull()
+                        ?: capture.copy(text = result.text)
+                    _ui.update {
+                        it.copy(
+                            capture = refreshed,
+                            transcription = TranscriptionUiState.Success(result.text)
+                        )
+                    }
+                }
+                is TranscriptionResult.Error -> {
+                    _ui.update { it.copy(transcription = TranscriptionUiState.Error(result.message)) }
+                }
+            }
+        }
+    }
+
     fun delete() {
         viewModelScope.launch {
             player.release()
@@ -103,33 +150,45 @@ class AudioPlayerViewModel(
     }
 
     override fun onCleared() {
-        // Leaving the player stops the audio: a journal app should never keep
-        // playing a voice note from a screen the user has walked away from.
         player.release()
         super.onCleared()
     }
 }
 
 /**
- * The full-window player for one saved voice capture: the clip's real title,
- * when it was recorded, how long it is, how big it is, and the transport.
+ * The full-window player for one saved voice capture: playback, Gemini transcript,
+ * and file metadata.
  */
 @Composable
 fun AudioPlayerScreen(captureId: String, onBack: () -> Unit) {
     val locator = LocalServiceLocator.current
     val viewModel: AudioPlayerViewModel = viewModel(
         factory = LambdaViewModelFactory {
-            AudioPlayerViewModel(locator.captureRepository, locator.voiceAudioPlayer, captureId)
+            AudioPlayerViewModel(
+                captureRepository = locator.captureRepository,
+                player = locator.voiceAudioPlayer,
+                transcriber = locator.audioTranscriber,
+                captureId = captureId
+            )
         }
     )
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
 
     var confirmDelete by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1800L)
+            copied = false
+        }
+    }
 
     LaunchedEffect(playback is VoicePlaybackState.Playing) {
         while (playback is VoicePlaybackState.Playing) {
-            kotlinx.coroutines.delay(PLAYBACK_TICK_MILLIS)
+            delay(PLAYBACK_TICK_MILLIS)
             viewModel.tickPlayback()
         }
     }
@@ -160,10 +219,12 @@ fun AudioPlayerScreen(captureId: String, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize(),
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.lg)
     ) {
-        androidx.compose.foundation.layout.Row(
+        Row(
             Modifier
                 .fillMaxWidth()
                 .padding(
@@ -185,7 +246,7 @@ fun AudioPlayerScreen(captureId: String, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    "Stored privately on this device",
+                    "Stored on this device",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -210,18 +271,141 @@ fun AudioPlayerScreen(captureId: String, onBack: () -> Unit) {
 
             else -> {
                 val capture = ui.capture!!
+                val displayTranscript = (ui.transcription as? TranscriptionUiState.Success)?.text
+                    ?: capture.text?.takeIf { it.isNotBlank() && it != AudioRecorderViewModel.DEFAULT_TITLE }
+
                 LifeOSAudioPlayer(
                     state = playback,
                     onToggle = viewModel::togglePlayback,
                     onSeek = viewModel::seekTo,
-                    title = capture.text ?: "Voice note",
+                    title = capture.text?.lineSequence()?.firstOrNull()?.take(48) ?: "Voice note",
                     modifier = Modifier.padding(horizontal = LifeOSSpacing.screenPadding)
                 )
+
+                LifeOSSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = LifeOSSpacing.screenPadding),
+                    tint = MaterialTheme.colorScheme.primary
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            LifeOSIconBadge(
+                                icon = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                size = 40.dp
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Transcript",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    "Powered by Gemini transcription",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (!displayTranscript.isNullOrBlank()) {
+                                LifeOSIconButton(
+                                    icon = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                                    contentDescription = "Copy transcript",
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(displayTranscript))
+                                        copied = true
+                                    },
+                                    modifier = Modifier.testTag("audio_player_copy_transcript_button")
+                                )
+                            }
+                        }
+
+                        if (!displayTranscript.isNullOrBlank()) {
+                            Text(
+                                displayTranscript,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        when (val state = ui.transcription) {
+                            TranscriptionUiState.Loading -> {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.5.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        "Transcribing recording…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            is TranscriptionUiState.Error -> {
+                                val errShape = RoundedCornerShape(LifeOSRadius.medium)
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(errShape)
+                                        .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))
+                                        .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.25f), errShape)
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        state.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                    LifeOSSecondaryButton(
+                                        text = "Retry transcription",
+                                        icon = Icons.Filled.Refresh,
+                                        onClick = viewModel::transcribe,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            else -> {
+                                if (displayTranscript.isNullOrBlank()) {
+                                    LifeOSPrimaryButton(
+                                        text = "Transcribe with Gemini",
+                                        icon = Icons.Filled.AutoAwesome,
+                                        onClick = viewModel::transcribe,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("audio_player_transcribe_button")
+                                    )
+                                } else {
+                                    LifeOSSecondaryButton(
+                                        text = "Re-transcribe audio",
+                                        icon = Icons.Filled.Refresh,
+                                        onClick = viewModel::transcribe,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("audio_player_transcribe_button")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 VoiceMetaCard(
                     capture = capture,
                     modifier = Modifier.padding(horizontal = LifeOSSpacing.screenPadding)
                 )
+                Spacer(Modifier.height(LifeOSSpacing.xl))
             }
         }
     }
@@ -238,8 +422,11 @@ private fun VoiceMetaCard(capture: CaptureEntity, modifier: Modifier = Modifier)
 
     LifeOSSurface(modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)) {
-            MetaRow("Recorded", DateTimeUtils.formatFullDate(DateTimeUtils.epochDayToLocalDate(DateTimeUtils.epochDayOf(capture.createdAt))) +
-                " · " + DateTimeUtils.formatMinutes(DateTimeUtils.minutesOfDay(capture.createdAt)))
+            MetaRow(
+                "Recorded",
+                DateTimeUtils.formatFullDate(DateTimeUtils.epochDayToLocalDate(DateTimeUtils.epochDayOf(capture.createdAt))) +
+                    " · " + DateTimeUtils.formatMinutes(DateTimeUtils.minutesOfDay(capture.createdAt))
+            )
             MetaRow(
                 "Length",
                 capture.durationMillis?.takeIf { it > 0 }?.let { formatAudioDuration(it) } ?: "Unknown"
@@ -259,7 +446,7 @@ private fun VoiceMetaCard(capture: CaptureEntity, modifier: Modifier = Modifier)
 
 @Composable
 private fun MetaRow(label: String, value: String) {
-    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth()) {
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,

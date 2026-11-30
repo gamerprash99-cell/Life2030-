@@ -1,6 +1,8 @@
 package com.lifeos.app.core.di
 
 import android.content.Context
+import com.lifeos.app.core.ai.AudioTranscriber
+import com.lifeos.app.core.ai.FirebaseAudioTranscriptionService
 import com.lifeos.app.core.location.DeviceLocationProvider
 import com.lifeos.app.core.media.VoiceAudioPlayer
 import com.lifeos.app.core.util.SettingsStore
@@ -16,6 +18,7 @@ import com.lifeos.app.data.repository.TaskRepository
 import com.lifeos.app.data.repository.OfflineOnlyWeatherSource
 import com.lifeos.app.data.repository.WeatherRepository
 import com.lifeos.app.data.repository.WeatherRepositoryImpl
+import com.lifeos.app.domain.usecase.BuildHabitTrend30DaysUseCase
 import com.lifeos.app.domain.usecase.BuildLifeTimelineUseCase
 import com.lifeos.app.domain.usecase.BuildTimelineUseCase
 import com.lifeos.app.domain.usecase.CaptureTransactionUseCase
@@ -162,6 +165,11 @@ class ServiceLocator private constructor(context: Context) {
             taskRepository, habitRepository, expenseRepository, diaryRepository, captureRepository
         )
     }
+
+    /** 30-day habit completion trend aggregation displayed on the Life timeline. */
+    val buildHabitTrend30DaysUseCase: BuildHabitTrend30DaysUseCase by lazy {
+        BuildHabitTrend30DaysUseCase(habitRepository)
+    }
     val getHomeSummaryUseCase: GetHomeSummaryUseCase by lazy {
         GetHomeSummaryUseCase(taskRepository, habitRepository, expenseRepository, buildTimelineUseCase)
     }
@@ -188,6 +196,11 @@ class ServiceLocator private constructor(context: Context) {
      */
     val getDiaryInsightsUseCase: GetDiaryInsightsUseCase by lazy {
         GetDiaryInsightsUseCase(diaryRepository)
+    }
+
+    /** Gemini audio transcription backed by Firebase AI Logic (`gemini-3.5-transcribe`). */
+    val audioTranscriber: AudioTranscriber by lazy {
+        FirebaseAudioTranscriptionService()
     }
 
     companion object {

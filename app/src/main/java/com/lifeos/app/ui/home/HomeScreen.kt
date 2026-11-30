@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
@@ -97,7 +98,8 @@ fun HomeScreen(
     onOpenSnap: () -> Unit,
     onOpenTimelineItem: (TimelineItem) -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenAi: () -> Unit
+    onOpenAi: () -> Unit,
+    onOpenTranscribe: () -> Unit = {}
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: HomeViewModel = viewModel(
@@ -117,7 +119,7 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.sectionSpacing)
     ) {
-        item { HomeHeader(summary, onOpenSearch, onOpenProfile) }
+        item { HomeHeader(summary, onOpenTranscribe, onOpenSearch, onOpenProfile) }
 
         item { DailyUpdateHero(summary) }
 
@@ -289,6 +291,7 @@ fun HomeScreen(
 @Composable
 private fun HomeHeader(
     summary: HomeSummary?,
+    onOpenTranscribe: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenProfile: () -> Unit
 ) {
@@ -324,6 +327,12 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        LifeOSIconButton(
+            icon = Icons.Filled.Mic,
+            contentDescription = "Transcribe audio",
+            onClick = onOpenTranscribe,
+            modifier = Modifier.testTag("home_transcribe_button")
+        )
         LifeOSIconButton(
             icon = Icons.Filled.Search,
             contentDescription = "Search",

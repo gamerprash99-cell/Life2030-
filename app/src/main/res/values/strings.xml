@@ -30,4 +30,36 @@
     <string name="widget_today_title">Today</string>
     <string name="widget_today_description">Today\'s tasks, habits and spending at a glance</string>
     <string name="widget_placeholder">—</string>
+
+    <!-- Launcher App Shortcuts -->
+    <string name="shortcut_add_habit_short">Add Habit</string>
+    <string name="shortcut_add_habit_long">Create a new habit</string>
+    <string name="shortcut_open_camera_short">Open Camera</string>
+    <string name="shortcut_open_camera_long">Snap a photo or video</string>
+    <string name="shortcut_check_timeline_short">Check Timeline</string>
+    <string name="shortcut_check_timeline_long">View your Life timeline</string>
+
+    <!-- Timeline 30-day Habit Completion Trends -->
+    <string name="timeline_habit_trends_eyebrow">HABIT RHYTHM · 30 DAYS</string>
+    <string name="timeline_habit_trends_title">Habit Completion Trends</string>
+    <string name="timeline_habit_trends_collapse">Collapse habit trends</string>
+    <string name="timeline_habit_trends_expand">Expand habit trends</string>
+    <string name="timeline_habit_trends_legend_daily">Daily %</string>
+    <string name="timeline_habit_trends_legend_rolling">7d avg</string>
+    <string name="timeline_habit_trends_mode_area">Area chart view</string>
+    <string name="timeline_habit_trends_mode_bars">Bar chart view</string>
+    <string name="timeline_habit_trends_delta_30d">30 days</string>
+    <string name="timeline_habit_trends_delta_steady">Steady</string>
+    <string name="timeline_habit_trends_today">Today</string>
+    <string name="timeline_habit_trends_yesterday">Yesterday</string>
+    <string name="timeline_habit_trends_tooltip_ratio">%1$d/%2$d done</string>
+    <string name="timeline_habit_trends_tooltip_rest_day">Rest day</string>
+    <string name="timeline_habit_trends_tooltip_avg">7d %1$d%%</string>
+    <string name="timeline_habit_trends_stat_avg">30d Avg</string>
+    <string name="timeline_habit_trends_stat_checkins">Check-ins</string>
+    <string name="timeline_habit_trends_stat_active_days">Active Days</string>
+    <string name="timeline_habit_trends_no_completions_hint">Complete a habit today to see your 30-day curve take shape.</string>
+    <string name="timeline_habit_trends_empty_title">No habits tracked yet</string>
+    <string name="timeline_habit_trends_empty_body">Create a habit to track your 30-day completion trends right here on your timeline.</string>
+    <string name="timeline_habit_trends_a11y">30-day habit completion trend chart: %1$d percent average, %2$d total check-ins across %3$d active days</string>
 </resources>

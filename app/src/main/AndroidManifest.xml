@@ -71,11 +71,9 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
-    <!-- No INTERNET permission: all LifeOS features run entirely on-device.
-         There is no HTTP client, no API key, and no network code anywhere in
-         this app. This is also why the Diary weather row reports an honest
-         "unavailable" state instead of a reading: no permitted weather source
-         exists in this build (see WeatherRepository). -->
+    <!-- INTERNET permission is used exclusively for Firebase AI Logic audio transcription
+         when the user explicitly requests transcription of a voice recording. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".LifeOSApplication"
@@ -93,12 +91,16 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.LifeOS.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <provider

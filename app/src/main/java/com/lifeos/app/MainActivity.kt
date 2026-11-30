@@ -1,5 +1,6 @@
 package com.lifeos.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,7 +26,9 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lifeos.app.core.ai.configureAppCheck
 import com.lifeos.app.core.di.LocalServiceLocator
+import com.lifeos.app.core.shortcuts.AppShortcut
 import com.lifeos.app.core.util.AppLockType
 import com.lifeos.app.core.util.StartupTrace
 import com.lifeos.app.ui.components.LifeOSAmbientBackground
@@ -36,6 +39,7 @@ import com.lifeos.app.ui.security.AppLockScreen
 import com.lifeos.app.ui.security.DataKeyErrorScreen
 import com.lifeos.app.ui.theme.LifeOSTheme
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** Grace period before auto-lock engages after the app leaves the foreground. */
@@ -43,35 +47,30 @@ private const val AUTO_LOCK_GRACE_MILLIS = 30_000L
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
+    private val pendingShortcut = MutableStateFlow<AppShortcut?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Android's own startup screen. It must be installed before
-        // super.onCreate so the system splash covers the encrypted-database
-        // open; it stays on screen (via keepOnScreenCondition below) only while
-        // the one-time SQLCipher open runs, then dismisses straight into the
-        // real destination (Home / App Lock / Onboarding) — no custom
-        // intermediate "Unlocking your data…" screen is ever drawn.
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        // Goes edge-to-edge immediately, before the first frame, so the system
-        // splash is not letterboxed by an opaque status/navigation bar. The
-        // icon *polarity* is deliberately left to LifeOSSystemBars below: the
-        // no-argument overload picks it from the system's night-mode setting,
-        // which is not the same thing as the theme LifeOS paints.
+
+        // STEP 1: Configure Firebase App Check with launch intent before any UI,
+        // ViewModels, or Firebase operations execute.
+        configureAppCheck(this, intent)
+
+        AppShortcut.fromIntent(intent)?.let { shortcut ->
+            pendingShortcut.value = shortcut
+        }
+
         enableEdgeToEdge()
 
         val app = application as LifeOSApplication
 
-        // Keep the native splash on screen while the database is still opening
-        // on a background thread (see LifeOSApplication.launchDatabaseOpen).
-        // The condition turns false for ReadY OR Error, so a key failure
-        // dismisses into the non-destructive DataKeyErrorScreen.
         splashScreen.setKeepOnScreenCondition { app.databaseState.value == DatabaseInit.Initializing }
 
-        // Traced so the Activity's own onCreate cost can be separated from the
-        // database open in a Perfetto capture (see core/util/StartupTrace.kt).
         StartupTrace.section("lifeos:MainActivity.setContent") {
             setContent {
                 val initState by app.databaseState.collectAsState(initial = DatabaseInit.Initializing)
+                val activeShortcut by pendingShortcut.collectAsStateWithLifecycle()
                 val locator = app.serviceLocator
                 val error = (initState as? DatabaseInit.Error)?.cause ?: app.initializationError
                 val context = LocalContext.current
@@ -87,33 +86,19 @@ class MainActivity : ComponentActivity() {
                         val serviceLocator = locator
                         val darkTheme by serviceLocator.settingsStore.darkThemeEnabled.collectAsState(initial = false)
 
-                        // Keep the status-bar / navigation-bar icons readable
-                        // against what is actually painted behind them. Re-applied
-                        // on every theme change, so flipping dark mode in Settings
-                        // updates the bars too (see LifeOSSystemBars.kt).
                         SideEffect { enableLifeOSEdgeToEdge(darkTheme) }
 
                         LifeOSTheme(darkTheme = darkTheme) {
                             CompositionLocalProvider(LocalServiceLocator provides serviceLocator) {
-                                // The whole app floats on the Liquid Glass ambient
-                                // backdrop — the soft lavender/magenta/sky colour
-                                // clouds every translucent surface refracts. Every
-                                // destination paints on top of it (the NavHost and
-                                // its inner Scaffolds are transparent; the Diary
-                                // keeps its own opaque paper by design).
                                 LifeOSAmbientBackground {
-                                    // Deliberately gated on Ready, and *not* composed
-                                    // behind the splash. Composing it anyway would build
-                                    // Home's ViewModel, whose repository dependency chain
-                                    // is exactly what forces `AppDatabase.getInstance()`
-                                    // — so an overlay here would quietly move the
-                                    // SQLCipher open back onto the main thread. Waiting
-                                    // costs nothing: the native splash is on screen
-                                    // either way, and it is dismissed the moment
-                                    // databaseState flips to Ready.
                                     if (initState == DatabaseInit.Ready) {
                                         OnboardingGate {
-                                            AppLockGate { LifeOSNavHost() }
+                                            AppLockGate {
+                                                LifeOSNavHost(
+                                                    pendingShortcut = activeShortcut,
+                                                    onConsumeShortcut = { pendingShortcut.value = null }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -122,6 +107,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        AppShortcut.fromIntent(intent)?.let { shortcut ->
+            pendingShortcut.value = shortcut
         }
     }
 }

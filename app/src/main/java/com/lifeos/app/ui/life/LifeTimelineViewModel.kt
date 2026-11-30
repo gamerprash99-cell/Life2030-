@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.domain.model.TimelineItem
+import com.lifeos.app.domain.usecase.BuildHabitTrend30DaysUseCase
 import com.lifeos.app.domain.usecase.BuildLifeTimelineUseCase
+import com.lifeos.app.domain.usecase.HabitTrendSummary
 import com.lifeos.app.domain.usecase.TimelineDayGrouping
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +31,8 @@ data class LifeTimelineUiState(
     val query: String = "",
     val hasMoreHistory: Boolean = true,
     val windowDays: Long = BuildLifeTimelineUseCase.DEFAULT_WINDOW_DAYS,
-    val todayEpochDay: Long = 0L
+    val todayEpochDay: Long = 0L,
+    val habitTrend: HabitTrendSummary? = null
 ) {
     /** Total rows currently loaded, before any search filter. */
     val totalEntries: Int get() = sections.sumOf { it.items.size }
@@ -60,6 +64,7 @@ data class TimelineDaySection(
  */
 class LifeTimelineViewModel(
     private val buildTimeline: BuildLifeTimelineUseCase,
+    private val buildHabitTrend: BuildHabitTrend30DaysUseCase,
     private val today: LocalDate = DateTimeUtils.today()
 ) : ViewModel() {
 
@@ -123,13 +128,22 @@ class LifeTimelineViewModel(
             )
         }
         loadJob = viewModelScope.launch {
-            val items = buildTimeline(fromEpochDay = from, toEpochDay = today.toEpochDay())
+            val todayDay = today.toEpochDay()
+            val itemsDeferred = async { buildTimeline(fromEpochDay = from, toEpochDay = todayDay) }
+            val trendDeferred = if (!older || _state.value.habitTrend == null) {
+                async { buildHabitTrend(todayEpochDay = todayDay) }
+            } else {
+                null
+            }
+            val items = itemsDeferred.await()
+            val trend = trendDeferred?.await()
             loaded = items
             _state.update { state ->
                 state.copy(
                     loading = false,
                     loadingOlder = false,
                     sections = sectionsFor(items, state.query, state.todayEpochDay),
+                    habitTrend = trend ?: state.habitTrend,
                     // Only offered while the window can still grow and there is
                     // history to widen into. A brand-new LifeOS never shows a
                     // "load older" affordance over an empty timeline.
