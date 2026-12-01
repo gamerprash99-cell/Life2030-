@@ -79,10 +79,10 @@ import com.lifeos.app.R
 import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.domain.usecase.HabitTrendDay
 import com.lifeos.app.domain.usecase.HabitTrendSummary
+import com.lifeos.app.ui.components.GroupedCard
 import com.lifeos.app.ui.components.LifeOSDivider
 import com.lifeos.app.ui.components.LifeOSIconBadge
 import com.lifeos.app.ui.components.LifeOSPill
-import com.lifeos.app.ui.components.LifeOSSurface
 import com.lifeos.app.ui.theme.LifeOSMonoFamily
 import com.lifeos.app.ui.theme.LifeOSRadius
 import com.lifeos.app.ui.theme.LifeOSSpacing
@@ -132,47 +132,31 @@ fun HabitCompletionTrendCard(
         }
     }
 
-    LifeOSSurface(
+    GroupedCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("habit_trend_card")
-            .animateContentSize(),
-        tint = primaryColor,
-        contentPadding = PaddingValues(LifeOSSpacing.lg)
+            .animateContentSize()
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
-            // Header row: title, date span, delta pill, collapse control
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header row: title + date span on left, delta badge + collapse control aligned cleanly on right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(primaryColor)
-                        )
-                        Text(
-                            text = stringResource(R.string.timeline_habit_trends_eyebrow),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = primaryColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                     Text(
                         text = stringResource(R.string.timeline_habit_trends_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -180,8 +164,9 @@ fun HabitCompletionTrendCard(
                     if (dateSpanLabel.isNotEmpty()) {
                         Text(
                             text = dateSpanLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
@@ -193,7 +178,7 @@ fun HabitCompletionTrendCard(
                 IconButton(
                     onClick = { expanded = !expanded },
                     modifier = Modifier
-                        .size(LifeOSSpacing.minTouchTarget)
+                        .size(40.dp)
                         .testTag("habit_trend_toggle_expand")
                 ) {
                     Icon(
@@ -202,7 +187,8 @@ fun HabitCompletionTrendCard(
                             if (expanded) R.string.timeline_habit_trends_collapse
                             else R.string.timeline_habit_trends_expand
                         ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -215,16 +201,17 @@ fun HabitCompletionTrendCard(
                 if (!summary.hasHabits) {
                     HabitTrendEmptyState()
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)) {
-                        // Legend + Area/Bars chart mode selector
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Legend (left weighted) + Area/Bars chart mode selector (right aligned)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.md)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 ChartLegendItem(
                                     color = primaryColor,

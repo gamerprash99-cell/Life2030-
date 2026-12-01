@@ -21,6 +21,13 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entries WHERE dateEpochDay = :epochDay ORDER BY timeMinutes DESC")
     fun observeForDay(epochDay: Long): Flow<List<DiaryEntity>>
 
+    @Query(
+        "SELECT * FROM diary_entries " +
+            "WHERE dateEpochDay IN (:epochDays) " +
+            "ORDER BY dateEpochDay DESC, timeMinutes DESC"
+    )
+    fun observeForEpochDays(epochDays: List<Long>): Flow<List<DiaryEntity>>
+
     @Query("SELECT * FROM diary_entries WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DiaryEntity?
 

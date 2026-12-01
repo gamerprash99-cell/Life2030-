@@ -1,12 +1,11 @@
 package com.lifeos.app.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,68 +14,56 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.lifeos.app.core.ai.OfflineSmartCommandParser
-import com.lifeos.app.core.ai.SmartCommand
+import coil.compose.AsyncImage
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
-import com.lifeos.app.core.util.CurrencyFormatter
 import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.data.db.entities.HabitTrackingMode
 import com.lifeos.app.data.db.entities.TaskEntity
+import com.lifeos.app.domain.model.DiaryMoods
 import com.lifeos.app.domain.usecase.HabitSummaryRow
 import com.lifeos.app.domain.usecase.HomeSummary
 import com.lifeos.app.domain.usecase.OnThisDayMemory
@@ -84,23 +71,18 @@ import com.lifeos.app.ui.components.GroupedCard
 import com.lifeos.app.ui.components.GroupedInsetDivider
 import com.lifeos.app.ui.components.GroupedSectionHeader
 import com.lifeos.app.ui.components.ProfileAvatar
-import com.lifeos.app.ui.components.rememberReminderPermissionHost
 import com.lifeos.app.ui.rituals.RitualProgressRing
 import com.lifeos.app.ui.theme.LifeOSMonoFamily
 import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
-import kotlinx.coroutines.delay
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.io.File
 
 /**
- * Crisp native iOS-style Grouped List Home screen:
- * - Clean greeting header (no weather clutter, no lock icon, no ALL-CAPS eyebrows)
- * - Smart Natural-Language Task & Reminder Bar (instant offline parsing + AI Companion routing)
- * - Balanced 4-tile Quick Launch strip (Journal, Tasks, AI Friend, Voice AI)
- * - Private "On This Day" Memory Flashback card (when past entries exist)
- * - Single grouped Today's Focus, Tasks, and Habits containers with hairline inset dividers
- * - 60-Second Evening Wind-Down daily ritual launcher
+ * Clean, minimal native Grouped List Home screen:
+ * - Clean greeting header (Search + Profile)
+ * - Compact Daily Focus summary ring
+ * - Focused 2-card Quick Access strip (Journal & Tasks — the two modules not in the bottom bar)
+ * - Private "On This Day" previous-year memory carousel (only shown when real memories exist)
+ * - Grouped Overdue alert, Today's Tasks, and Daily Habits sections
  */
 @Composable
 fun HomeScreen(
@@ -109,10 +91,7 @@ fun HomeScreen(
     onOpenDiary: () -> Unit,
     onOpenDiaryEntry: (String) -> Unit = {},
     onOpenProfile: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenTranscribe: () -> Unit = {},
-    onOpenAiCompanion: (String?) -> Unit = {},
-    onOpenWindDown: () -> Unit = {}
+    onOpenSearch: () -> Unit
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: HomeViewModel = viewModel(
@@ -121,54 +100,12 @@ fun HomeScreen(
                 getHomeSummary = locator.getHomeSummaryUseCase,
                 getOnThisDayMemory = locator.getOnThisDayMemoryUseCase,
                 taskRepository = locator.taskRepository,
-                habitRepository = locator.habitRepository,
-                expenseRepository = locator.expenseRepository
+                habitRepository = locator.habitRepository
             )
         }
     )
     val summary by viewModel.summary.collectAsStateWithLifecycle()
-    val memory by viewModel.onThisDayMemory.collectAsStateWithLifecycle()
-    val quickStatus by viewModel.quickStatus.collectAsStateWithLifecycle()
-    val reminderPermissionHost = rememberReminderPermissionHost()
-
-    var commandText by rememberSaveable { mutableStateOf("") }
-    val previewCommand = remember(commandText) {
-        if (commandText.trim().length >= 3) OfflineSmartCommandParser.parse(commandText) else null
-    }
-
-    LaunchedEffect(quickStatus) {
-        if (quickStatus != null) {
-            delay(3500)
-            viewModel.dismissQuickStatus()
-        }
-    }
-
-    fun submitCommand() {
-        val raw = commandText.trim()
-        if (raw.isBlank()) return
-        val parsed = OfflineSmartCommandParser.parse(raw)
-        when (parsed) {
-            is SmartCommand.AskCompanion -> {
-                commandText = ""
-                onOpenAiCompanion(parsed.prompt)
-            }
-            is SmartCommand.CreateTask -> {
-                val run = {
-                    viewModel.executeSmartCommand(raw)
-                    commandText = ""
-                }
-                if (parsed.reminderEpochMillis != null) {
-                    reminderPermissionHost.runProtectedOrContinue(run)
-                } else {
-                    run()
-                }
-            }
-            is SmartCommand.LogExpense -> {
-                viewModel.executeSmartCommand(raw)
-                commandText = ""
-            }
-        }
-    }
+    val onThisDayMemories by viewModel.onThisDayMemories.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier
@@ -191,77 +128,48 @@ fun HomeScreen(
             )
         }
 
-        // 2. Smart Natural-Language Command & Reminder Bar
-        item(key = "home_smart_bar") {
-            SmartCommandBar(
-                value = commandText,
-                onValueChange = { commandText = it },
-                preview = previewCommand,
-                statusToast = quickStatus,
-                onSubmit = ::submitCommand
-            )
-        }
-
-        // 3. Compact Daily Focus Card (single ring — no duplicate progress bar)
+        // 2. Compact Daily Focus Card
         item(key = "home_focus_card") {
             GroupedFocusCard(summary = summary)
         }
 
-        // 4. Balanced 4-item Quick Launch Row
+        // 3. Focused Quick Access Row (Journal & Tasks)
         item(key = "home_quick_grid") {
-            GroupedCard {
-                Row(
+            val openTaskCount = summary?.let { it.tasksTotalToday - it.tasksCompletedToday } ?: 0
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                QuickAccessCard(
+                    icon = Icons.Filled.Book,
+                    title = "Journal",
+                    subtitle = "Write & reflect",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onOpenDiary,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    QuickLaunchTile(
-                        icon = Icons.Filled.Book,
-                        label = "Journal",
-                        tint = MaterialTheme.colorScheme.primary,
-                        onClick = onOpenDiary,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_quick_diary")
-                    )
-                    QuickLaunchTile(
-                        icon = Icons.Outlined.CheckCircle,
-                        label = "Tasks",
-                        tint = MaterialTheme.colorScheme.secondary,
-                        onClick = onOpenTasks,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_quick_tasks")
-                    )
-                    QuickLaunchTile(
-                        icon = Icons.Filled.AutoAwesome,
-                        label = "AI Friend",
-                        tint = MaterialTheme.colorScheme.primary,
-                        onClick = { onOpenAiCompanion(null) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_quick_ai")
-                    )
-                    QuickLaunchTile(
-                        icon = Icons.Filled.Mic,
-                        label = "Voice AI",
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        onClick = onOpenTranscribe,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_transcribe_button")
-                    )
-                }
+                        .weight(1f)
+                        .testTag("home_quick_diary")
+                )
+                QuickAccessCard(
+                    icon = Icons.Outlined.CheckCircle,
+                    title = "Tasks",
+                    subtitle = if (openTaskCount > 0) "$openTaskCount open today" else "Plan your day",
+                    tint = MaterialTheme.colorScheme.secondary,
+                    onClick = onOpenTasks,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_quick_tasks")
+                )
             }
         }
 
-        // 5. Private "On This Day" Memory Flashback (only shown when past entries exist)
-        memory?.let { mem ->
+        // 4. Private "On This Day" Memory Carousel (only shown when previous-year entries exist in Room)
+        if (onThisDayMemories.isNotEmpty()) {
             item(key = "home_on_this_day") {
-                OnThisDayCard(
-                    memory = mem,
-                    onClick = { onOpenDiaryEntry(mem.entryId) }
+                OnThisDayCarouselSection(
+                    memories = onThisDayMemories,
+                    onOpenEntry = onOpenDiaryEntry,
+                    onOpenDiary = onOpenDiary
                 )
             }
         }
@@ -275,6 +183,7 @@ fun HomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clickable(onClick = onOpenTasks)
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +211,7 @@ fun HomeScreen(
                 }
             }
 
-            // 6. Grouped Today's Tasks
+            // 5. Grouped Today's Tasks
             item(key = "home_tasks_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     GroupedSectionHeader(
@@ -316,12 +225,13 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 52.dp)
                                     .clickable(onClick = onOpenTasks)
                                     .padding(horizontal = 16.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "No tasks due today — type one above or tap Add.",
+                                    text = "No tasks due today — tap Add to plan your day.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -340,7 +250,7 @@ fun HomeScreen(
                 }
             }
 
-            // 7. Grouped Today's Habits
+            // 6. Grouped Today's Habits
             item(key = "home_habits_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     GroupedSectionHeader(
@@ -354,6 +264,7 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 52.dp)
                                     .clickable(onClick = onOpenHabits)
                                     .padding(horizontal = 16.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -381,59 +292,6 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // 8. 60-Second Evening Wind-Down Launcher
-        item(key = "home_wind_down") {
-            GroupedCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenWindDown)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .testTag("home_wind_down_card"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.NightsStay,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Evening Wind-Down",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "60-second close · rollover tasks, reflect & set tomorrow",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(20.dp)
-                    )
                 }
             }
         }
@@ -498,166 +356,6 @@ private fun NativeHomeHeader(
 }
 
 @Composable
-private fun SmartCommandBar(
-    value: String,
-    onValueChange: (String) -> Unit,
-    preview: SmartCommand?,
-    statusToast: String?,
-    onSubmit: () -> Unit
-) {
-    val semantic = LocalLifeOSSemanticColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 50.dp)
-                        .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (value.isEmpty()) {
-                            Text(
-                                text = "Remind me tomorrow 7pm, log ₹250, or ask AI…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        BasicTextField(
-                            value = value,
-                            onValueChange = onValueChange,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                            keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("home_smart_command_input")
-                        )
-                    }
-                    if (value.isNotBlank()) {
-                        IconButton(
-                            onClick = onSubmit,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .testTag("home_smart_command_submit")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = "Run command",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Live instant preview chip as the user types
-                AnimatedVisibility(visible = preview != null) {
-                    preview?.let { cmd ->
-                        val previewText = when (cmd) {
-                            is SmartCommand.CreateTask -> {
-                                val today = LocalDate.now().toEpochDay()
-                                val dayStr = when (cmd.dueDateEpochDay) {
-                                    today -> "Today"
-                                    today + 1 -> "Tomorrow"
-                                    else -> LocalDate.ofEpochDay(cmd.dueDateEpochDay)
-                                        .format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
-                                }
-                                val timeStr = cmd.dueTimeMinutes?.let { " · Alarm ${DateTimeUtils.formatMinutes(it)}" }.orEmpty()
-                                "Task: ${cmd.title} ($dayStr$timeStr)"
-                            }
-                            is SmartCommand.LogExpense ->
-                                "Expense: ${CurrencyFormatter.format(cmd.amount)} · ${cmd.category}"
-                            is SmartCommand.AskCompanion ->
-                                "Ask LifeOS Companion →"
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-                                .clickable(onClick = onSubmit)
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (cmd is SmartCommand.CreateTask && cmd.reminderEpochMillis != null) {
-                                    Icons.Filled.Alarm
-                                } else {
-                                    Icons.Filled.AutoAwesome
-                                },
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = previewText,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        AnimatedVisibility(visible = statusToast != null) {
-            statusToast?.let { toast ->
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = semantic.success.copy(alpha = 0.14f)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = semantic.success,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = toast,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = semantic.success,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun GroupedFocusCard(summary: HomeSummary?) {
     val percent = summary?.dailyUpdatePercent ?: 0
     val done = (summary?.tasksCompletedToday ?: 0) + (summary?.habitsToday?.count { it.isDone } ?: 0)
@@ -682,7 +380,7 @@ private fun GroupedFocusCard(summary: HomeSummary?) {
                 )
                 Text(
                     text = if (total == 0) {
-                        "Type a reminder above or tap Tasks to plan your day."
+                        "Tap Tasks or Habits to plan your day."
                     } else {
                         "Combined progress across today's tasks and habits."
                     },
@@ -701,116 +399,305 @@ private fun GroupedFocusCard(summary: HomeSummary?) {
 }
 
 @Composable
-private fun QuickLaunchTile(
+private fun QuickAccessCard(
     icon: ImageVector,
-    label: String,
+    title: String,
+    subtitle: String,
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(tint.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun OnThisDayCard(
-    memory: OnThisDayMemory,
-    onClick: () -> Unit
-) {
-    GroupedCard {
+    GroupedCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = 64.dp)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .testTag("home_on_this_day_card"),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.tertiaryContainer),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tint.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Filled.History,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = tint,
+                    modifier = Modifier.size(21.dp)
                 )
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "On This Day · ${memory.badgeLabel}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                    Text(
-                        text = memory.dateLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 Text(
-                    text = memory.title,
+                    text = title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (memory.excerpt.isNotBlank()) {
-                    Text(
-                        text = memory.excerpt,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnThisDayCarouselSection(
+    memories: List<OnThisDayMemory>,
+    onOpenEntry: (String) -> Unit,
+    onOpenDiary: () -> Unit
+) {
+    val pagerState = rememberPagerState(pageCount = { memories.size })
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupedSectionHeader(
+            title = "On This Day",
+            count = if (memories.size > 1) "${pagerState.currentPage + 1}/${memories.size}" else null,
+            actionLabel = "Journal",
+            onAction = onOpenDiary
+        )
+
+        HorizontalPager(
+            state = pagerState,
+            pageSpacing = 12.dp,
+            contentPadding = PaddingValues(end = if (memories.size > 1) 18.dp else 0.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_on_this_day_carousel")
+        ) { page ->
+            val memory = memories[page]
+            OnThisDayMemoryCard(
+                memory = memory,
+                onClick = { onOpenEntry(memory.entryId) }
+            )
+        }
+
+        if (memories.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .testTag("home_on_this_day_indicators"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(memories.size) { index ->
+                    val isSelected = pagerState.currentPage == index
+                    val width by animateDpAsState(
+                        targetValue = if (isSelected) 20.dp else 6.dp,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy),
+                        label = "onThisDayDotWidth"
+                    )
+                    val color by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                        animationSpec = tween(180),
+                        label = "onThisDayDotColor"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(6.dp)
+                            .width(width)
+                            .clip(CircleShape)
+                            .background(color)
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp)
-            )
+        }
+    }
+}
+
+@Composable
+private fun OnThisDayMemoryCard(
+    memory: OnThisDayMemory,
+    onClick: () -> Unit
+) {
+    val mood = remember(memory.moodKey) { DiaryMoods.fromStored(memory.moodKey) }
+    val photoFile = remember(memory.photoPath) {
+        memory.photoPath?.let { path -> File(path).takeIf(File::exists) }
+    }
+    val headerBrush = Brush.horizontalGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        )
+    )
+
+    GroupedCard(
+        modifier = Modifier.testTag("home_on_this_day_card_${memory.entryId}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(headerBrush)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = memory.badgeLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1
+                    )
+                }
+
+                Text(
+                    text = memory.dateLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                mood?.let { m ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "${m.emoji} ${m.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = memory.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (memory.excerpt.isNotBlank()) {
+                        Text(
+                            text = memory.excerpt,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (photoFile != null) {
+                    AsyncImage(
+                        model = photoFile,
+                        contentDescription = "Photo from ${memory.dateLabel}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    )
+                }
+            }
+
+            GroupedInsetDivider(startIndent = 16.dp)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 44.dp)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    memory.tags.take(2).forEach { tag ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "#$tag",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Read memory",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open diary entry",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

@@ -6,24 +6,32 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.VerticalAlignTop
@@ -32,8 +40,10 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -42,14 +52,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -61,26 +73,17 @@ import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.domain.model.TimelineItem
 import com.lifeos.app.ui.components.LifeOSDateHeader
 import com.lifeos.app.ui.components.LifeOSEmptyState
-import com.lifeos.app.ui.components.LifeOSIconButton
 import com.lifeos.app.ui.components.LifeOSLoadingState
 import com.lifeos.app.ui.components.LifeOSPrimaryButton
-import com.lifeos.app.ui.components.LifeOSSearchBar
 import com.lifeos.app.ui.components.LifeOSTimelineItem
 import com.lifeos.app.ui.components.ProfileAvatar
 import com.lifeos.app.ui.theme.LifeOSSpacing
+import kotlinx.coroutines.launch
 
 /**
- * Life — the app's chronological memory timeline.
- *
- * One scroll, newest first: everything the user has actually saved in LifeOS
- * (diary entries, completed tasks, habit days, expenses, photos, videos and
- * voice captures) grouped under the day it happened on, with Today and
- * Yesterday named. Nothing here is decorative or demo data — every row is a
- * persisted record read through [LifeTimelineViewModel].
- *
- * The tab has exactly one job. It is not a dashboard: there are no module
- * tiles, no promotional cards and no statistics. Module entry points live in
- * Home (quick actions) and the bottom bar, so this screen stays a journal.
+ * Life — the app's chronological memory timeline with clean header alignment,
+ * unified search & module filter chips, collapsible 30-day habit trend, and
+ * reliable scroll-to-top and jump-to-date navigation.
  */
 @Composable
 fun LifeTimelineScreen(
@@ -100,22 +103,20 @@ fun LifeTimelineScreen(
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     var showDatePicker by remember { mutableStateOf(false) }
     var pendingScrollToDay by remember { mutableStateOf<Long?>(null) }
     val todayEpochDay = state.todayEpochDay
 
-    // Coming back to the tab after saving something elsewhere must show it.
-    // Refreshing on resume (not on every recomposition) is what keeps the
-    // timeline live without an observer per table.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
     val rows = remember(state.sections) { state.sections.toRows() }
+    val showHabitTrend = state.query.isBlank() &&
+        state.selectedFilter == TimelineFilter.ALL &&
+        state.habitTrend != null
+    val leadingItemCount = if (showHabitTrend) 3 else 2
 
-    val showHabitTrend = state.query.isBlank() && state.habitTrend != null
-    val leadingItemCount = if (showHabitTrend) 2 else 1
-
-    // Scroll to a day the user picked, once its page has actually loaded.
     LaunchedEffect(pendingScrollToDay, rows, leadingItemCount) {
         val target = pendingScrollToDay ?: return@LaunchedEffect
         val index = rows.indexOfFirst { it is LifeTimelineRow.Day && it.section.epochDay == target }
@@ -125,19 +126,21 @@ fun LifeTimelineScreen(
         }
     }
 
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().testTag("life_timeline_screen")) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = LifeOSSpacing.screenPadding,
-                end = LifeOSSpacing.screenPadding,
-                top = LifeOSSpacing.md,
-                bottom = 28.dp
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 84.dp
             )
         ) {
+            // 1. Clean, properly aligned Timeline Header + Search Bar
             item(key = "life_header") {
                 LifeTimelineHeader(
+                    totalEntries = state.totalEntries,
                     query = state.query,
                     onQueryChange = viewModel::onQueryChange,
                     onOpenProfile = onOpenProfile,
@@ -146,13 +149,23 @@ fun LifeTimelineScreen(
                 )
             }
 
+            // 2. Module Filter Chip Strip
+            item(key = "life_filter_chips") {
+                TimelineFilterRow(
+                    selected = state.selectedFilter,
+                    onSelect = viewModel::onFilterChange,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+
+            // 3. 30-Day Habit Trend Card (when unfiltered)
             if (showHabitTrend) {
                 state.habitTrend?.let { trendSummary ->
                     item(key = "life_habit_trend") {
                         HabitCompletionTrendCard(
                             summary = trendSummary,
                             todayEpochDay = todayEpochDay,
-                            modifier = Modifier.padding(top = LifeOSSpacing.md)
+                            modifier = Modifier.padding(top = 14.dp)
                         )
                     }
                 }
@@ -167,6 +180,7 @@ fun LifeTimelineScreen(
                     LifeTimelineEmptyState(
                         filtered = state.isFilteredEmpty,
                         query = state.query,
+                        filter = state.selectedFilter,
                         onClearQuery = viewModel::clearQuery
                     )
                 }
@@ -200,30 +214,49 @@ fun LifeTimelineScreen(
                                     onLoadOlder = viewModel::loadOlder
                                 )
                             }
-
-                            LifeTimelineRow.Header -> Unit
                         }
                     }
                 }
             }
         }
 
-        // A quiet way back to the top once the user has scrolled into history.
+        // Reliable elevated "Back to top" pill once scrolled down
         AnimatedVisibility(
             visible = listState.firstVisibleItemIndex > 2,
-            enter = fadeIn() + scaleIn(initialScale = 0.85f),
-            exit = fadeOut() + scaleOut(targetScale = 0.85f),
+            enter = fadeIn() + scaleIn(initialScale = 0.88f),
+            exit = fadeOut() + scaleOut(targetScale = 0.88f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(LifeOSSpacing.screenPadding)
+                .padding(end = 16.dp, bottom = 16.dp)
         ) {
-            LifeOSIconButton(
-                icon = Icons.Filled.VerticalAlignTop,
-                contentDescription = "Back to today",
+            Surface(
                 onClick = {
-                    pendingScrollToDay = todayEpochDay
+                    coroutineScope.launch { listState.animateScrollToItem(0) }
+                },
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shadowElevation = 4.dp,
+                modifier = Modifier.testTag("timeline_scroll_top_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.VerticalAlignTop,
+                        contentDescription = "Scroll to top",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Top",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                    )
                 }
-            )
+            }
         }
     }
 
@@ -241,11 +274,14 @@ fun LifeTimelineScreen(
 }
 
 /**
- * The Life header: the tab's name, today's date, and the three things a memory
- * journal needs — filter what is loaded, jump to a date, and reach the profile.
+ * Clean, properly balanced Timeline header matching HomeScreen:
+ * - Left: Title + date & count subtitle
+ * - Right: Calendar Jump-to-Date button + Profile Avatar (zero duplicate Search buttons)
+ * - Below: Crisp native search/filter field with inline clear or Global Search trigger
  */
 @Composable
 private fun LifeTimelineHeader(
+    totalEntries: Int,
     query: String,
     onQueryChange: (String) -> Unit,
     onOpenProfile: () -> Unit,
@@ -254,74 +290,212 @@ private fun LifeTimelineHeader(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
-                    "Timeline",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground
+                    text = "Timeline",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1
                 )
+                val subtitle = buildString {
+                    append(DateTimeUtils.formatFullDate(DateTimeUtils.today()))
+                    if (totalEntries > 0) {
+                        append(" · ")
+                        append(if (totalEntries == 1) "1 memory" else "$totalEntries memories")
+                    }
+                }
                 Text(
-                    DateTimeUtils.formatFullDate(DateTimeUtils.today()),
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            LifeOSIconButton(
-                icon = Icons.Filled.Search,
-                contentDescription = "Search all records",
-                onClick = onOpenSearch,
-                size = 44.dp
-            )
-            LifeOSIconButton(
-                icon = Icons.Filled.CalendarMonth,
-                contentDescription = "Jump to a date",
+
+            IconButton(
                 onClick = onPickDate,
-                size = 44.dp
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .testTag("timeline_jump_date_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CalendarMonth,
+                    contentDescription = "Jump to a date",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            ProfileAvatar(
+                size = 44.dp,
+                onClick = onOpenProfile,
+                modifier = Modifier.testTag("timeline_profile_avatar")
             )
-            ProfileAvatar(size = 44.dp, onClick = onOpenProfile)
         }
 
-        LifeOSSearchBar(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = "Filter timeline memories…"
-        )
+        // Crisp native inline filter bar
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+                Box(modifier = Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = "Filter timeline memories…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("timeline_filter_input")
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onQueryChange("") },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear filter",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = onOpenSearch,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("timeline_global_search_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ManageSearch,
+                            contentDescription = "Search all history",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-/** Why the timeline is empty, and what to do about it. */
+@Composable
+private fun TimelineFilterRow(
+    selected: TimelineFilter,
+    onSelect: (TimelineFilter) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items(TimelineFilter.entries.toList(), key = { it.name }) { filter ->
+            val isSelected = filter == selected
+            Surface(
+                onClick = { onSelect(filter) },
+                shape = RoundedCornerShape(999.dp),
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    width = if (isSelected) 0.dp else 0.75.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.testTag("timeline_filter_${filter.name.lowercase()}")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 36.dp)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = filter.label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LifeTimelineEmptyState(
     filtered: Boolean,
     query: String,
+    filter: TimelineFilter,
     onClearQuery: () -> Unit
 ) {
     if (filtered) {
+        val title = when {
+            query.isNotBlank() -> "No memories match “$query”"
+            else -> "No ${filter.label.lowercase()} entries here"
+        }
         LifeOSEmptyState(
             icon = Icons.Filled.Search,
-            title = "No memories match “$query”",
-            body = "Your timeline only filters the days it has already loaded. Clear the filter, or search everything you have ever saved.",
+            title = title,
+            body = "Clear the active filter to view all records in your loaded timeline.",
             actionLabel = "Clear filter",
             onAction = onClearQuery,
-            modifier = Modifier.padding(top = LifeOSSpacing.xxl)
+            modifier = Modifier.padding(top = LifeOSSpacing.xl)
         )
     } else {
         LifeOSEmptyState(
             icon = Icons.Filled.Timeline,
             title = "Your timeline starts here",
             body = "Everything you save in LifeOS lands here in order — diary entries, completed tasks, habit days, spending, photos, videos and voice notes.",
-            modifier = Modifier.padding(top = LifeOSSpacing.xxl)
+            modifier = Modifier.padding(top = LifeOSSpacing.xl)
         )
     }
 }
 
-/**
- * The end of the loaded history. Offers one more span of older days while
- * there may be any, and says so plainly instead of pretending to be infinite.
- */
 @Composable
 private fun TimelineFooter(
     hasMoreHistory: Boolean,
@@ -371,7 +545,6 @@ private fun TimelineFooter(
     }
 }
 
-/** Material 3 date picker, capped at today — a memory cannot be in the future. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JumpToDateDialog(
@@ -424,14 +597,7 @@ private fun JumpToDateDialog(
     }
 }
 
-// ---- Row model -------------------------------------------------------------
-//
-// A single flat list keeps the scroll position stable and lets "jump to date"
-// resolve to a real index without the screen knowing how many rows each day
-// has.
-
 private sealed interface LifeTimelineRow {
-    data object Header : LifeTimelineRow
     data class Day(val section: TimelineDaySection) : LifeTimelineRow
     data class Entry(
         val item: TimelineItem,

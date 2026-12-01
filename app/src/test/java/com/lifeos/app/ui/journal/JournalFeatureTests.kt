@@ -339,6 +339,14 @@ class JournalFeatureTests {
             list.filter { it.dateEpochDay == epochDay }.sortedByDescending { it.timeMinutes }
         }
 
+        override fun observeForEpochDays(epochDays: List<Long>): Flow<List<DiaryEntity>> {
+            val daySet = epochDays.toSet()
+            return rows.map { list ->
+                list.filter { it.dateEpochDay in daySet }
+                    .sortedWith(compareByDescending<DiaryEntity> { it.dateEpochDay }.thenByDescending { it.timeMinutes })
+            }
+        }
+
         override suspend fun getById(id: String): DiaryEntity? = rows.value.firstOrNull { it.id == id }
 
         override fun observeById(id: String): Flow<DiaryEntity?> = rows.map { list ->

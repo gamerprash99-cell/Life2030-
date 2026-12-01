@@ -1,17 +1,15 @@
 package com.lifeos.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,12 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,24 +44,15 @@ import com.lifeos.app.core.media.formatAudioDuration
 import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.domain.model.TimelineItem
 import com.lifeos.app.domain.model.TimelineItemType
+import com.lifeos.app.ui.theme.LifeOSMonoFamily
 import com.lifeos.app.ui.theme.LifeOSRadius
 import com.lifeos.app.ui.theme.LifeOSSpacing
 import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
 import java.io.File
 
 /**
- * One memory on the Life timeline: a small category badge on the spine, the
- * entry card beside it, and the real time the thing happened.
- *
- * The row shows what the record actually contains — a photo thumbnail, the
- * measured length of a recording, the amount of an expense, or a task's
- * completion state — and never invents a value for a type that has none.
- * Tapping it is the caller's job ([onClick] gets the item, and the router
- * decides where each type opens).
- *
- * [isFirst]/[isLast] stop the connector line at the first and last node of a
- * day, so a day's section reads as one segment rather than a line running off
- * both ends.
+ * One memory on the Life timeline: an aligned spine connector with category node
+ * on the left, and a crisp grouped card with ripple feedback on the right.
  */
 @Composable
 fun LifeOSTimelineItem(
@@ -74,57 +64,56 @@ fun LifeOSTimelineItem(
     showDate: Boolean = false
 ) {
     val accent = timelineAccent(item.type)
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val border by animateColorAsState(
-        targetValue = if (pressed) accent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant,
-        label = "timelineItemBorder"
-    )
+    val hasVisual = (item.imagePath != null && File(item.imagePath).exists()) || item.mediaPath != null
 
-    Row(modifier.fillMaxWidth()) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+    ) {
         TimelineSpine(
             icon = item.icon,
             accent = accent,
             isFirst = isFirst,
             isLast = isLast
         )
-        Spacer(Modifier.width(LifeOSSpacing.xs))
+        Spacer(Modifier.width(10.dp))
         Surface(
-            shape = RoundedCornerShape(LifeOSRadius.large),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, border),
-            shadowElevation = if (pressed) 0.dp else 1.dp,
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = 3.dp)
-                .clip(RoundedCornerShape(LifeOSRadius.large))
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .padding(vertical = 4.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
                     contentDescription = item.accessibilityLabel()
                 }
         ) {
             Row(
-                Modifier.padding(LifeOSSpacing.md),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(
-                    Modifier.weight(1f),
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     TimelineItemEyebrow(item = item, accent = accent, showDate = showDate)
                     Text(
-                        item.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     item.subtitle?.takeIf { it.isNotBlank() }?.let { subtitle ->
                         Text(
-                            subtitle,
+                            text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -133,13 +122,22 @@ fun LifeOSTimelineItem(
                     }
                     TimelineTrailingBadges(item = item, accent = accent)
                 }
-                TimelineThumbnail(item = item, accent = accent)
+
+                if (hasVisual) {
+                    TimelineThumbnail(item = item, accent = accent)
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
 }
 
-/** `09:14 · Expense` — the real time, then the module that produced the row. */
 @Composable
 private fun TimelineItemEyebrow(item: TimelineItem, accent: Color, showDate: Boolean) {
     Row(
@@ -147,30 +145,25 @@ private fun TimelineItemEyebrow(item: TimelineItem, accent: Color, showDate: Boo
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            buildString {
+            text = buildString {
                 if (showDate) {
                     append(DateTimeUtils.epochDayToLocalDate(item.dateEpochDay).dayOfMonth)
                     append(' ')
                 }
                 append(DateTimeUtils.formatMinutes(item.timeMinutes))
             },
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = LifeOSMonoFamily),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Box(Modifier.size(3.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
+        Box(Modifier.size(3.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
         Text(
-            timelineTypeLabel(item.type),
-            style = MaterialTheme.typography.labelSmall,
-            color = accent,
-            fontWeight = FontWeight.Medium
+            text = timelineTypeLabel(item.type),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = accent
         )
     }
 }
 
-/**
- * The one extra fact a row can carry: the amount of an expense, the measured
- * length of a recording or video, or the completion state of a task/habit.
- */
 @Composable
 private fun TimelineTrailingBadges(item: TimelineItem, accent: Color) {
     val amount = item.amount
@@ -178,8 +171,8 @@ private fun TimelineTrailingBadges(item: TimelineItem, accent: Color) {
     if (amount == null && duration == null && item.statusLabel == null) return
 
     Row(
-        Modifier.padding(top = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.xs),
+        modifier = Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         amount?.let {
@@ -198,7 +191,6 @@ private fun TimelineTrailingBadges(item: TimelineItem, accent: Color) {
     }
 }
 
-/** Photo thumbnails render the picture; audio/video get a play glyph. */
 @Composable
 private fun TimelineThumbnail(item: TimelineItem, accent: Color) {
     val image = item.imagePath
@@ -209,20 +201,20 @@ private fun TimelineThumbnail(item: TimelineItem, accent: Color) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(58.dp)
-                .clip(RoundedCornerShape(LifeOSRadius.medium))
+                .size(56.dp)
+                .clip(RoundedCornerShape(12.dp))
         )
 
         media != null -> Box(
-            Modifier
+            modifier = Modifier
                 .size(46.dp)
-                .clip(RoundedCornerShape(LifeOSRadius.medium))
+                .clip(RoundedCornerShape(12.dp))
                 .background(accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                if (item.type == TimelineItemType.AUDIO) "▶" else "▷",
-                fontSize = 17.sp,
+                text = if (item.type == TimelineItemType.AUDIO) "▶" else "▷",
+                fontSize = 16.sp,
                 color = accent
             )
         }
@@ -233,21 +225,22 @@ private fun TimelineThumbnail(item: TimelineItem, accent: Color) {
 private fun TimelineBadge(text: String, tint: Color, emphasised: Boolean = false) {
     Surface(
         color = tint.copy(alpha = if (emphasised) 0.16f else 0.12f),
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(7.dp)
     ) {
         Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (emphasised) FontWeight.SemiBold else FontWeight.Medium
+            ),
             color = if (emphasised) MaterialTheme.colorScheme.onSurface else tint,
-            fontWeight = if (emphasised) FontWeight.SemiBold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
         )
     }
 }
 
 /**
- * The spine: a hairline connector with the entry's category badge on it. The
- * line is drawn behind the badge, so a day reads as one continuous thread.
+ * Properly measured vertical timeline spine using `fillMaxHeight()` inside an
+ * `IntrinsicSize.Min` Row so connector lines align seamlessly across items.
  */
 @Composable
 private fun TimelineSpine(
@@ -257,44 +250,44 @@ private fun TimelineSpine(
     isLast: Boolean
 ) {
     val railColor = MaterialTheme.colorScheme.outlineVariant
+    val badgeTopPadding = 16.dp
+    val badgeSize = 32.dp
+
     Box(
-        Modifier
-            .width(LifeOSSpacing.lg + 8.dp)
-            .fillMaxSize()
-    ) {
-        val badgePadding = 10.dp
-        val badgeSize = 30.dp
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val x = size.width / 2f
-                    val center = badgePadding.toPx() + badgeSize.toPx() / 2f
+        modifier = Modifier
+            .width(34.dp)
+            .fillMaxHeight()
+            .drawBehind {
+                val x = size.width / 2f
+                val centerY = badgeTopPadding.toPx() + badgeSize.toPx() / 2f
+                val startY = if (isFirst) centerY else 0f
+                val endY = if (isLast) centerY else size.height
+                if (endY > startY) {
                     drawLine(
                         color = railColor,
-                        strokeWidth = 2.dp.toPx(),
-                        start = Offset(x, if (isFirst) center else 0f),
-                        end = Offset(x, if (isLast) center else size.height)
+                        strokeWidth = 1.75.dp.toPx(),
+                        start = Offset(x, startY),
+                        end = Offset(x, endY)
                     )
                 }
-        )
+            },
+        contentAlignment = Alignment.TopCenter
+    ) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = CircleShape,
             border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
             modifier = Modifier
-                .padding(top = badgePadding)
-                .align(Alignment.TopCenter)
+                .padding(top = badgeTopPadding)
                 .size(badgeSize)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(icon, fontSize = 13.sp)
+                Text(text = icon, fontSize = 14.sp)
             }
         }
     }
 }
 
-/** The colour a module owns on the timeline, in one place. */
 @Composable
 fun timelineAccent(type: TimelineItemType): Color = when (type) {
     TimelineItemType.TASK_COMPLETED -> LocalLifeOSSemanticColors.current.success
@@ -306,7 +299,6 @@ fun timelineAccent(type: TimelineItemType): Color = when (type) {
     TimelineItemType.SNAP -> MaterialTheme.colorScheme.primary
 }
 
-/** The human name of the module a row came from. */
 fun timelineTypeLabel(type: TimelineItemType): String = when (type) {
     TimelineItemType.TASK_COMPLETED -> "Task"
     TimelineItemType.HABIT_COMPLETED -> "Habit"
@@ -328,8 +320,7 @@ private fun TimelineItem.accessibilityLabel(): String = buildString {
 }
 
 /**
- * A dated separator between two days of memories: the day's name, how many
- * entries it holds, and the weekday it fell on.
+ * Cleanly aligned dated section header separating days on the timeline.
  */
 @Composable
 fun LifeOSDateHeader(
@@ -340,28 +331,39 @@ fun LifeOSDateHeader(
 ) {
     val date = DateTimeUtils.epochDayToLocalDate(epochDay)
     Row(
-        modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(top = LifeOSSpacing.lg, bottom = LifeOSSpacing.xs),
+            .padding(top = 18.dp, bottom = 6.dp, start = 2.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LifeOSSpacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
             Text(
-                label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground
+                text = label,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                DateTimeUtils.formatDayOfWeek(date),
+                text = DateTimeUtils.formatDayOfWeek(date),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        LifeOSPill(
-            text = if (entryCount == 1) "1 entry" else "$entryCount entries",
-            tint = MaterialTheme.colorScheme.primary
-        )
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+        ) {
+            Text(
+                text = if (entryCount == 1) "1 entry" else "$entryCount entries",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
     }
 }

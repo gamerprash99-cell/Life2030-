@@ -3,6 +3,7 @@ package com.lifeos.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -53,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.lifeos.app.ui.navigation.ROOT_TABS_GRAPH
 import com.lifeos.app.ui.navigation.Screen
 import com.lifeos.app.ui.navigation.switchTab
 
@@ -72,20 +74,20 @@ internal val bottomNavItems = listOf(
 )
 
 /**
- * Crisp, full-width native docked tab bar with a subtle hairline top divider,
- * clean icon+label spacing, and a balanced center Capture button.
+ * Crisp, full-width native docked tab bar with reliable tab switching from any
+ * screen (including stacked screens like Diary, Tasks, and Profile), clear
+ * active pill indicators, and a balanced center Capture button.
  */
 @Composable
 fun LifeOSBottomBar(navController: NavHostController) {
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
-    val isOnTab = destination?.hierarchy?.any { it.route == ROOT_TABS_GRAPH } == true
     val centerAfterIndex = bottomNavItems.size / 2 - 1
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+        shadowElevation = 2.dp
     ) {
         Column(
             modifier = Modifier
@@ -99,7 +101,7 @@ fun LifeOSBottomBar(navController: NavHostController) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -108,13 +110,7 @@ fun LifeOSBottomBar(navController: NavHostController) {
                     BottomNavEntry(
                         item = item,
                         selected = selected,
-                        onClick = {
-                            if (isOnTab) {
-                                navController.switchTab(item.screen.route)
-                            } else if (!navController.popBackStack(item.screen.route, false)) {
-                                navController.navigate(item.screen.route) { launchSingleTop = true }
-                            }
-                        },
+                        onClick = { navController.switchTab(item.screen.route) },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("bottom_nav_${item.label.lowercase()}")
@@ -146,6 +142,11 @@ private fun BottomNavEntry(
         animationSpec = spring(stiffness = 600f),
         label = "bottomNavColor"
     )
+    val pillColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else Color.Transparent,
+        animationSpec = spring(stiffness = 600f),
+        label = "bottomNavPill"
+    )
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressedScale by animateFloatAsState(
@@ -157,26 +158,35 @@ private fun BottomNavEntry(
     Column(
         modifier = modifier
             .scale(pressedScale)
+            .clip(RoundedCornerShape(14.dp))
             .semantics {
                 this.role = Role.Tab
                 this.selected = selected
             }
             .clickable(
                 interactionSource = interaction,
-                indication = null,
+                indication = LocalIndication.current,
                 onClick = onClick
             )
-            .defaultMinSize(minHeight = 50.dp)
-            .padding(vertical = 4.dp),
+            .defaultMinSize(minHeight = 56.dp)
+            .padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
-        Icon(
-            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(22.dp)
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(pillColor)
+                .padding(horizontal = 14.dp, vertical = 3.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                contentDescription = item.label,
+                tint = contentColor,
+                modifier = Modifier.size(21.dp)
+            )
+        }
         Text(
             text = item.label,
             style = MaterialTheme.typography.labelSmall.copy(
@@ -201,12 +211,12 @@ private fun CaptureCenterButton(onClick: () -> Unit, modifier: Modifier = Modifi
         label = "captureCenterPress"
     )
     Box(
-        modifier = modifier.defaultMinSize(minHeight = 50.dp),
+        modifier = modifier.defaultMinSize(minHeight = 56.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(46.dp)
                 .scale(pressedScale)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary)
@@ -214,12 +224,16 @@ private fun CaptureCenterButton(onClick: () -> Unit, modifier: Modifier = Modifi
                     role = Role.Button
                     contentDescription = "Open capture"
                 }
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+                .clickable(
+                    interactionSource = interaction,
+                    indication = LocalIndication.current,
+                    onClick = onClick
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.Add,
-                contentDescription = null,
+                contentDescription = "Open capture",
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(24.dp)
             )

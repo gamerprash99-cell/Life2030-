@@ -9,7 +9,10 @@ import com.lifeos.app.domain.model.DiaryAttachments
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.Year
 
 /**
  * The Diary's persistence boundary: rows live in Room, their photos and voice
@@ -36,6 +39,19 @@ class DiaryRepository(
     fun observeAll(): Flow<List<DiaryEntity>> = dao.observeAll()
     fun observeForDay(epochDay: Long): Flow<List<DiaryEntity>> = dao.observeForDay(epochDay)
     fun observeById(id: String): Flow<DiaryEntity?> = dao.observeById(id)
+
+    /**
+     * Queries Room reactively for all diary entries written on the same month & day
+     * across previous years (excluding the current year), ordered newest-year first.
+     */
+    fun observeOnThisDayEntries(
+        today: LocalDate = LocalDate.now(),
+        yearsBack: Int = DEFAULT_ON_THIS_DAY_YEARS_BACK
+    ): Flow<List<DiaryEntity>> {
+        val epochDays = previousYearsEpochDays(today, yearsBack)
+        if (epochDays.isEmpty()) return flowOf(emptyList())
+        return dao.observeForEpochDays(epochDays)
+    }
 
     suspend fun getById(id: String): DiaryEntity? = dao.getById(id)
 
@@ -259,4 +275,32 @@ class DiaryRepository(
         .replace("\\", "\\\\")
         .replace("%", "\\%")
         .replace("_", "\\_")
+
+    companion object {
+        const val DEFAULT_ON_THIS_DAY_YEARS_BACK = 50
+
+        /**
+         * Computes exact epoch days for [today]'s month and day across the past
+         * [yearsBack] calendar years. Handles leap day (Feb 29) accurately by
+         * matching only prior leap years.
+         */
+        fun previousYearsEpochDays(
+            today: LocalDate,
+            yearsBack: Int = DEFAULT_ON_THIS_DAY_YEARS_BACK
+        ): List<Long> {
+            if (yearsBack <= 0) return emptyList()
+            val month = today.monthValue
+            val day = today.dayOfMonth
+            val result = ArrayList<Long>(yearsBack)
+            for (offset in 1..yearsBack) {
+                val targetYear = today.year - offset
+                if (targetYear < 1970) break
+                if (month == 2 && day == 29 && !Year.isLeap(targetYear.toLong())) {
+                    continue
+                }
+                result += LocalDate.of(targetYear, month, day).toEpochDay()
+            }
+            return result
+        }
+    }
 }

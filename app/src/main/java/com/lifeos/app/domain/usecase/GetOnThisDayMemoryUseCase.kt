@@ -2,6 +2,7 @@ package com.lifeos.app.domain.usecase
 
 import com.lifeos.app.data.db.entities.DiaryEntity
 import com.lifeos.app.data.repository.DiaryRepository
+import com.lifeos.app.domain.model.DiaryAttachments
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -15,23 +16,61 @@ data class OnThisDayMemory(
     val dateLabel: String,
     val title: String,
     val excerpt: String,
-    val moodKey: String?
+    val moodKey: String?,
+    val yearsAgo: Int = 0,
+    val year: Int = 0,
+    val photoPath: String? = null,
+    val tags: List<String> = emptyList()
 )
 
 /**
- * Surfaces private historical journal memories from 1 year, 6 months, 1 month,
- * or 1 week ago — or falls back to a quiet past memory from an earlier date
- * when the user has historical entries. Returns null when no past entries exist.
+ * Queries the Room database (via [DiaryRepository.observeOnThisDayEntries]) for
+ * diary entries written on today's calendar month & day across previous years,
+ * presenting them newest-year first for the main dashboard carousel.
  */
 class GetOnThisDayMemoryUseCase(
     private val diaryRepository: DiaryRepository
 ) {
+    /**
+     * Reactive stream of all diary entries written on today's month & day
+     * in previous years, ordered newest-year first.
+     */
+    fun observeMemories(today: LocalDate = LocalDate.now()): Flow<List<OnThisDayMemory>> =
+        diaryRepository.observeOnThisDayEntries(today).map { entries ->
+            mapPreviousYearEntries(entries, today)
+        }
+
+    /** Single-memory convenience accessor kept for backward compatibility. */
     operator fun invoke(today: LocalDate = LocalDate.now()): Flow<OnThisDayMemory?> =
         diaryRepository.observeAll().map { entries ->
             selectBestMemory(entries, today)
         }
 
     companion object {
+        fun mapPreviousYearEntries(
+            entries: List<DiaryEntity>,
+            today: LocalDate = LocalDate.now()
+        ): List<OnThisDayMemory> {
+            if (entries.isEmpty()) return emptyList()
+            return entries
+                .asSequence()
+                .mapNotNull { entry ->
+                    val entryDate = LocalDate.ofEpochDay(entry.dateEpochDay)
+                    val yearsAgo = today.year - entryDate.year
+                    if (yearsAgo <= 0 ||
+                        entryDate.monthValue != today.monthValue ||
+                        entryDate.dayOfMonth != today.dayOfMonth
+                    ) {
+                        null
+                    } else {
+                        val badge = if (yearsAgo == 1) "1 year ago" else "$yearsAgo years ago"
+                        entry.toMemory(badge = badge, yearsAgo = yearsAgo, year = entryDate.year)
+                    }
+                }
+                .sortedWith(compareBy<OnThisDayMemory> { it.yearsAgo }.thenByDescending { it.entryId })
+                .toList()
+        }
+
         fun selectBestMemory(
             entries: List<DiaryEntity>,
             today: LocalDate = LocalDate.now()
@@ -51,7 +90,12 @@ class GetOnThisDayMemoryUseCase(
             for ((targetDate, label) in exactMilestones) {
                 val match = pastEntries.firstOrNull { it.dateEpochDay == targetDate.toEpochDay() }
                 if (match != null) {
-                    return match.toMemory(label)
+                    val d = LocalDate.ofEpochDay(match.dateEpochDay)
+                    return match.toMemory(
+                        badge = label,
+                        yearsAgo = (today.year - d.year).coerceAtLeast(0),
+                        year = d.year
+                    )
                 }
             }
 
@@ -62,30 +106,51 @@ class GetOnThisDayMemoryUseCase(
                 .firstOrNull()
                 ?: return null
 
-            val daysAgo = ChronoUnit.DAYS.between(LocalDate.ofEpochDay(older.dateEpochDay), today)
+            val olderDate = LocalDate.ofEpochDay(older.dateEpochDay)
+            val daysAgo = ChronoUnit.DAYS.between(olderDate, today)
             val label = when {
                 daysAgo >= 365 -> "${daysAgo / 365}y ago"
                 daysAgo >= 30 -> "${daysAgo / 30} mo ago"
                 daysAgo >= 7 -> "${daysAgo / 7} wk ago"
                 else -> "$daysAgo days ago"
             }
-            return older.toMemory(label)
+            return older.toMemory(
+                badge = label,
+                yearsAgo = (today.year - olderDate.year).coerceAtLeast(0),
+                year = olderDate.year
+            )
         }
 
-        private fun DiaryEntity.toMemory(badge: String): OnThisDayMemory {
+        private fun DiaryEntity.toMemory(
+            badge: String,
+            yearsAgo: Int,
+            year: Int
+        ): OnThisDayMemory {
             val date = LocalDate.ofEpochDay(dateEpochDay)
             val dateLabel = date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
             val cleanBody = content.trim().replace(Regex("""\s+"""), " ")
             val displayTitle = title?.trim()?.takeIf { it.isNotBlank() }
-                ?: cleanBody.take(46).let { if (cleanBody.length > 46) "$it…" else it }.ifBlank { "Journal memory" }
-            val excerpt = cleanBody.take(140).let { if (cleanBody.length > 140) "$it…" else it }
+                ?: cleanBody.take(50).let { if (cleanBody.length > 50) "$it…" else it }.ifBlank { "Journal memory" }
+            val excerpt = cleanBody.take(160).let { if (cleanBody.length > 160) "$it…" else it }
+            val photoPath = runCatching {
+                DiaryAttachments.photos(DiaryAttachments.decode(attachmentsJson)).firstOrNull()?.filePath
+            }.getOrNull()
+            val tags = tagsCsv.split(',')
+                .map { it.trim().removePrefix("#") }
+                .filter { it.isNotEmpty() }
+                .take(3)
+
             return OnThisDayMemory(
                 entryId = id,
                 badgeLabel = badge,
                 dateLabel = dateLabel,
                 title = displayTitle,
                 excerpt = excerpt,
-                moodKey = mood
+                moodKey = mood,
+                yearsAgo = yearsAgo,
+                year = year,
+                photoPath = photoPath,
+                tags = tags
             )
         }
     }

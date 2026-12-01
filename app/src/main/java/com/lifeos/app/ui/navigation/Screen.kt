@@ -1,24 +1,46 @@
 package com.lifeos.app.ui.navigation
 
+import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import com.lifeos.app.domain.model.TimelineItem
 import com.lifeos.app.domain.model.TimelineItemType
 
 /**
- * Switches to a primary tab, exactly as tapping it in the bottom bar does.
+ * Switches cleanly to a primary tab from anywhere in the app — whether the user
+ * is already on a root tab or inside a stacked secondary screen like Diary,
+ * Diary Detail, Tasks, or Profile.
  *
- * One function so an in-screen link ("see all activity" on Home, the snap
- * confirm) and the bar itself cannot drift: both pop the tab graph back to its
- * start destination with the state saved, restore the target tab's saved state,
- * and never leave two copies of a tab on the back stack. Pushing a tab route
- * with a plain `navigate` instead is what makes Back walk through tabs.
+ * - From a root tab: pops up to the start destination with `saveState = true`
+ *   and restores the target tab's saved state.
+ * - From a secondary screen: if the target tab is already beneath the current
+ *   overlay on the back stack, pops directly back to it; otherwise clears the
+ *   overlay stack WITHOUT saving it (`saveState = false`) and navigates cleanly
+ *   to the target tab so overlays never get trapped inside saved tab state.
  */
 internal fun NavHostController.switchTab(route: String) {
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    val currentDest = currentDestination
+    if (currentDest?.route == route) return
+
+    val isOnPrimaryTab = currentDest?.hierarchy?.any { it.route == ROOT_TABS_GRAPH } == true
+    if (isOnPrimaryTab) {
+        navigate(route) {
+            popUpTo(graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    } else {
+        if (popBackStack(route, inclusive = false)) return
+        navigate(route) {
+            popUpTo(graph.findStartDestination().id) {
+                inclusive = false
+                saveState = false
+            }
+            launchSingleTop = true
+            restoreState = route != Screen.Home.route
+        }
     }
 }
 
@@ -115,9 +137,6 @@ sealed class Screen(val route: String) {
             return "ai_companion?prompt=$encoded"
         }
     }
-
-    /** 60-second Evening Wind-Down daily ritual (task rollover, 1-line diary, tomorrow reminder). */
-    object WindDown : Screen("wind_down")
 }
 
 /**

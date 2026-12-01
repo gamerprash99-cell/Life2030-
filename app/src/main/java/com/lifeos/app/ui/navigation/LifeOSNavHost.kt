@@ -35,7 +35,6 @@ import com.lifeos.app.ui.ai.AiAction
 import com.lifeos.app.ui.ai.AiAssistantScreen
 import com.lifeos.app.ui.applock.VaultSetupScreen
 import com.lifeos.app.ui.expenses.ExpensesScreen
-import com.lifeos.app.ui.home.EveningWindDownScreen
 import com.lifeos.app.ui.home.HomeScreen
 import com.lifeos.app.ui.life.LifeTimelineScreen
 import com.lifeos.app.ui.profile.ProfileScreen
@@ -186,14 +185,7 @@ fun LifeOSNavHost(
                                 navController.navigate(Screen.DiaryDetail.createRoute(entryId)) { launchSingleTop = true }
                             },
                             onOpenProfile = { navController.navigate(Screen.Profile.route) { launchSingleTop = true } },
-                            onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } },
-                            onOpenTranscribe = { navController.navigate(Screen.AudioTranscribe.route) { launchSingleTop = true } },
-                            onOpenAiCompanion = { prompt ->
-                                navController.navigate(Screen.AiCompanion.createRoute(prompt)) { launchSingleTop = true }
-                            },
-                            onOpenWindDown = {
-                                navController.navigate(Screen.WindDown.route) { launchSingleTop = true }
-                            }
+                            onOpenSearch = { navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true } }
                         )
                     }
 
@@ -434,11 +426,6 @@ fun LifeOSNavHost(
                                 AiAction.SEARCH -> navController.navigate(Screen.GlobalSearch.route) { launchSingleTop = true }
                             }
                         }
-                    )
-                }
-                composable(Screen.WindDown.route) {
-                    EveningWindDownScreen(
-                        onClose = { navController.popBackStack() }
                     )
                 }
             }

@@ -1,8 +1,19 @@
 package com.lifeos.app.ui.tasks
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,404 +23,326 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.Upcoming
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
-import com.lifeos.app.core.ai.OfflineSmartCommandParser
-import com.lifeos.app.core.ai.SmartCommand
 import com.lifeos.app.core.di.LambdaViewModelFactory
 import com.lifeos.app.core.di.LocalServiceLocator
 import com.lifeos.app.core.util.DateTimeUtils
-import com.lifeos.app.data.db.entities.RepeatRule
 import com.lifeos.app.data.db.entities.ReminderRepeatType
+import com.lifeos.app.data.db.entities.RepeatRule
 import com.lifeos.app.data.db.entities.TaskEntity
 import com.lifeos.app.data.db.entities.TaskPriority
-import com.lifeos.app.data.repository.TaskRepository
-import com.lifeos.app.ui.components.ExactAlarmPermissionHost
 import com.lifeos.app.ui.components.GroupedCard
 import com.lifeos.app.ui.components.GroupedInsetDivider
 import com.lifeos.app.ui.components.GroupedSectionHeader
-import com.lifeos.app.ui.components.LifeOSCard
-import com.lifeos.app.ui.components.LifeOSGradientButton
-import com.lifeos.app.ui.components.LifeOSPill
-import com.lifeos.app.ui.components.LifeOSTopBar
-import com.lifeos.app.ui.components.LiquidGlassSurface
 import com.lifeos.app.ui.components.NativeSegmentedControl
-import com.lifeos.app.ui.components.ReminderPermissionHost
-import com.lifeos.app.ui.components.ReminderRepeatSelector
-import com.lifeos.app.ui.components.ReminderTimePickerDialog
-import com.lifeos.app.ui.components.rememberExactAlarmPermissionHost
-import com.lifeos.app.ui.components.rememberReminderPermissionHost
-import com.lifeos.app.ui.theme.LifeOSRadius
-import com.lifeos.app.ui.theme.LifeOSSpacing
+import com.lifeos.app.ui.theme.LifeOSMonoFamily
 import com.lifeos.app.ui.theme.LocalLifeOSSemanticColors
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-class TasksViewModel(private val taskRepository: TaskRepository) : ViewModel() {
-    private val today = DateTimeUtils.today().toEpochDay()
-    val tasksToday: StateFlow<List<TaskEntity>> = taskRepository.observeForDay(today).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val overdue: StateFlow<List<TaskEntity>> = taskRepository.observeOverdue(today).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    /**
-     * Unfinished work due after today. Read only while the "Upcoming" filter is
-     * actually selected, so the query's subscription is not paid for on every
-     * visit to a screen most people use on today's plan.
-     */
-    val upcoming: StateFlow<List<TaskEntity>> = taskRepository.observeUpcoming(today)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    fun toggleTask(id: String, completed: Boolean) = viewModelScope.launch { taskRepository.setCompleted(id, completed) }
-
-    fun addTask(
-        title: String,
-        description: String?,
-        category: String?,
-        priority: TaskPriority,
-        repeatRule: RepeatRule,
-        reminderTime: LocalTime?,
-        reminderRepeatType: ReminderRepeatType
-    ) {
-        if (title.isBlank()) return
-        viewModelScope.launch {
-            val reminder = reminderTime?.let { DateTimeUtils.today().atTime(it).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
-            taskRepository.createTask(
-                title = title.trim(),
-                description = description?.trim()?.takeIf { it.isNotBlank() },
-                dueDateEpochDay = today,
-                dueTimeMinutes = reminderTime?.let { it.hour * 60 + it.minute },
-                priority = priority,
-                category = category?.trim()?.takeIf { it.isNotBlank() },
-                reminderEpochMillis = reminder,
-                reminderRepeatType = reminderRepeatType,
-                repeatRule = repeatRule
-            )
-        }
-    }
-
-    fun addSmartTask(cmd: SmartCommand.CreateTask) {
-        if (cmd.title.isBlank()) return
-        viewModelScope.launch {
-            taskRepository.createTask(
-                title = cmd.title.trim(),
-                description = null,
-                dueDateEpochDay = cmd.dueDateEpochDay,
-                dueTimeMinutes = cmd.dueTimeMinutes,
-                priority = cmd.priority,
-                category = cmd.category,
-                reminderEpochMillis = cmd.reminderEpochMillis,
-                reminderRepeatType = cmd.reminderRepeatType,
-                repeatRule = cmd.repeatRule
-            )
-        }
-    }
-
-    fun keepForTomorrow(id: String) = viewModelScope.launch { taskRepository.keepForTomorrow(id, today) }
-
-    /** Updates (or clears) a task's reminder time/cadence via the shared reminder pipeline. */
-    fun updateReminder(id: String, reminderEpochMillis: Long?, repeatType: ReminderRepeatType) = viewModelScope.launch {
-        taskRepository.setReminder(id, reminderEpochMillis, repeatType)
-    }
-
-    /** The task's current reminder repeat cadence (for the edit dialog's initial state). */
-    fun reminderRepeatFor(taskId: String, onResult: (ReminderRepeatType) -> Unit) = viewModelScope.launch {
-        onResult(taskRepository.getReminderFor(taskId)?.repeatType ?: ReminderRepeatType.ONCE)
-    }
-}
-
-/** The three scopes the task list can be viewed through. */
-private enum class TaskScope(val label: String) { ALL("All"), TODAY("Today"), UPCOMING("Upcoming") }
-
+/**
+ * Brand-new Tasks screen built from scratch with clean grouped sections,
+ * daily completion summary, scope tabs, priority/category filtering,
+ * tactile checkmarks, and a native bottom sheet composer.
+ */
 @Composable
 fun TasksScreen(onBack: (() -> Unit)? = null) {
     val locator = LocalServiceLocator.current
-    val viewModel: TasksViewModel = viewModel(factory = LambdaViewModelFactory { TasksViewModel(locator.taskRepository) })
-    val today by viewModel.tasksToday.collectAsState()
-    val overdue by viewModel.overdue.collectAsState()
-    var scope by rememberSaveable { mutableStateOf(TaskScope.TODAY) }
-    val upcoming by remember(scope) {
-        if (scope == TaskScope.ALL || scope == TaskScope.UPCOMING) viewModel.upcoming else flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-    var showAddDialog by remember { mutableStateOf(false) }
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var editReminderTask by remember { mutableStateOf<TaskEntity?>(null) }
-    var editRepeatType by remember { mutableStateOf(ReminderRepeatType.ONCE) }
-    var quickInput by rememberSaveable { mutableStateOf("") }
-    val previewSmart = remember(quickInput) {
-        if (quickInput.trim().length >= 2) OfflineSmartCommandParser.parseTaskOrReminder(quickInput) else null
-    }
-    val reminderPermissionHost = rememberReminderPermissionHost()
-    val coroutineScope = rememberCoroutineScope()
+    val viewModel: TasksViewModel = viewModel(
+        factory = LambdaViewModelFactory { TasksViewModel(locator.taskRepository) }
+    )
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val inScope = when (scope) {
-        TaskScope.TODAY -> today
-        TaskScope.ALL -> today + upcoming
-        TaskScope.UPCOMING -> upcoming
-    }
-    val categories = remember(inScope) {
-        inScope.mapNotNull { it.category }.distinct().sorted()
-    }
-    val activeCategory = category?.takeIf { it in categories }
-    val filtered = activeCategory?.let { c -> inScope.filter { it.category == c } } ?: inScope
-    val showOverdue = overdue.isNotEmpty() && scope != TaskScope.UPCOMING
-    val visible = if (showOverdue) (inScope + overdue).distinctBy { it.id } else inScope
-    val pending = visible.count { !it.isCompleted }
-    val completed = visible.count { it.isCompleted }
+    var showCreateSheet by remember { mutableStateOf(false) }
+    var editingReminderTask by remember { mutableStateOf<TaskEntity?>(null) }
+    var editingRepeatType by remember { mutableStateOf(ReminderRepeatType.ONCE) }
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { padding ->
-        Column(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showCreateSheet = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(16.dp),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                text = {
+                    Text(
+                        text = "New Task",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                },
+                modifier = Modifier.testTag("tasks_add_button")
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(innerPadding)
+                .testTag("tasks_screen"),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 96.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            LifeOSTopBar(
-                title = "Tasks",
-                subtitle = "$pending open · $completed done",
-                onBack = onBack,
-                actions = {
-                    Surface(
-                        onClick = { showAddDialog = true },
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("tasks_add_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                Icons.Filled.Add,
-                                contentDescription = "Add task",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                "New",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    }
-                }
-            )
+            // 1. Clean Top Header
+            item(key = "tasks_header") {
+                TasksTopHeader(
+                    todayDone = state.todayDoneCount,
+                    todayTotal = state.todayTotalCount,
+                    onBack = onBack
+                )
+            }
 
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = LifeOSSpacing.screenPadding,
-                    end = LifeOSSpacing.screenPadding,
-                    top = 8.dp,
-                    bottom = 32.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item(key = "tasks_quick_bar") {
-                    TasksQuickNaturalBar(
-                        value = quickInput,
-                        onValueChange = { quickInput = it },
-                        preview = previewSmart,
-                        onSubmit = {
-                            val cmd = OfflineSmartCommandParser.parseTaskOrReminder(quickInput)
-                            if (cmd != null) {
-                                val run = {
-                                    viewModel.addSmartTask(cmd)
-                                    quickInput = ""
-                                }
-                                if (cmd.reminderEpochMillis != null) {
-                                    reminderPermissionHost.runProtectedOrContinue(run)
-                                } else {
-                                    run()
-                                }
-                            }
+            // 2. Daily Progress & Stats Card
+            item(key = "tasks_summary") {
+                TasksProgressOverviewCard(
+                    todayDone = state.todayDoneCount,
+                    todayTotal = state.todayTotalCount,
+                    overdueCount = state.overdueCount,
+                    upcomingCount = state.upcomingCount,
+                    fraction = state.todayCompletionFraction
+                )
+            }
+
+            // 3. Scope Switcher (Today · Upcoming · All)
+            item(key = "tasks_scope") {
+                NativeSegmentedControl(
+                    options = TaskTab.entries.toList(),
+                    selected = state.selectedTab,
+                    onSelect = viewModel::selectTab,
+                    label = { tab ->
+                        when (tab) {
+                            TaskTab.TODAY -> "Today"
+                            TaskTab.UPCOMING -> if (state.upcomingCount > 0) "Upcoming (${state.upcomingCount})" else "Upcoming"
+                            TaskTab.ALL -> "All"
                         }
+                    },
+                    tagPrefix = "tasks_scope"
+                )
+            }
+
+            // 4. Filter Strip (High priority + Categories when available)
+            if (state.availableCategories.isNotEmpty() || state.pendingTasks.isNotEmpty() || state.overdueTasks.isNotEmpty()) {
+                item(key = "tasks_filters") {
+                    TasksFilterStrip(
+                        highPriorityOnly = state.highPriorityOnly,
+                        onToggleHighPriority = viewModel::toggleHighPriorityFilter,
+                        categories = state.availableCategories,
+                        selectedCategory = state.selectedCategory,
+                        onSelectCategory = viewModel::selectCategory
                     )
                 }
+            }
 
-                item(key = "tasks_scope") {
-                    NativeSegmentedControl(
-                        options = TaskScope.entries.toList(),
-                        selected = scope,
-                        onSelect = { scope = it },
-                        label = { it.label },
-                        tagPrefix = "tasks_scope"
-                    )
-                }
-
-                if (categories.size > 1) {
-                    item(key = "tasks_categories") {
-                        CategoryFilterRow(
-                            categories = categories,
-                            selected = activeCategory,
-                            onSelect = { category = it }
-                        )
-                    }
-                }
-
-                if (showOverdue) {
-                    item(key = "tasks_overdue_section") {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            GroupedSectionHeader(title = "Overdue", count = "${overdue.size}")
-                            GroupedCard {
-                                overdue.forEachIndexed { idx, task ->
-                                    TaskGroupedRow(
-                                        task = task,
-                                        onToggle = { viewModel.toggleTask(task.id, it) },
-                                        onKeepForTomorrow = { viewModel.keepForTomorrow(task.id) },
-                                        onEditReminder = {
-                                            coroutineScope.launch {
-                                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
-                                                editReminderTask = task
-                                            }
-                                        }
-                                    )
-                                    if (idx < overdue.lastIndex) GroupedInsetDivider(startIndent = 52.dp)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                val pendingTasks = filtered.filter { !it.isCompleted }
-                item(key = "tasks_pending_section") {
+            // 5. Overdue Section (when applicable)
+            if (state.overdueTasks.isNotEmpty()) {
+                item(key = "tasks_overdue") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         GroupedSectionHeader(
-                            title = activeCategory ?: scope.focusTitle(),
-                            count = "${pendingTasks.size}"
+                            title = "Overdue",
+                            count = "${state.overdueTasks.size}"
                         )
-                        if (pendingTasks.isEmpty()) {
-                            EmptyFocusCard(
-                                scope = scope,
-                                currentFilter = activeCategory,
-                                onAddTask = { showAddDialog = true }
-                            )
-                        } else {
-                            GroupedCard {
-                                pendingTasks.forEachIndexed { idx, task ->
-                                    TaskGroupedRow(
-                                        task = task,
-                                        onToggle = { viewModel.toggleTask(task.id, it) },
-                                        onKeepForTomorrow = { viewModel.keepForTomorrow(task.id) },
-                                        onEditReminder = {
-                                            coroutineScope.launch {
-                                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
-                                                editReminderTask = task
-                                            }
+                        GroupedCard {
+                            state.overdueTasks.forEachIndexed { idx, task ->
+                                if (idx > 0) GroupedInsetDivider(startIndent = 56.dp)
+                                ModernTaskRow(
+                                    task = task,
+                                    todayEpochDay = state.todayEpochDay,
+                                    isOverdue = true,
+                                    onToggle = { viewModel.toggleCompleted(task.id, it) },
+                                    onMoveToToday = { viewModel.moveToToday(task.id) },
+                                    onMoveToTomorrow = { viewModel.moveToTomorrow(task.id) },
+                                    onEditReminder = {
+                                        viewModel.reminderRepeatFor(task.id) { repeat ->
+                                            editingRepeatType = repeat
+                                            editingReminderTask = task
                                         }
-                                    )
-                                    if (idx < pendingTasks.lastIndex) GroupedInsetDivider(startIndent = 52.dp)
-                                }
+                                    },
+                                    onDelete = { viewModel.deleteTask(task.id) }
+                                )
                             }
                         }
                     }
                 }
+            }
 
-                val completedTasks = filtered.filter { it.isCompleted }
-                if (scope != TaskScope.UPCOMING && completedTasks.isNotEmpty()) {
-                    item(key = "tasks_completed_section") {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            GroupedSectionHeader(title = "Completed", count = "${completedTasks.size}")
-                            GroupedCard {
-                                completedTasks.forEachIndexed { idx, task ->
-                                    TaskGroupedRow(
-                                        task = task,
-                                        onToggle = { viewModel.toggleTask(task.id, it) },
-                                        onKeepForTomorrow = {},
-                                        onEditReminder = {
-                                            coroutineScope.launch {
-                                                viewModel.reminderRepeatFor(task.id) { editRepeatType = it }
-                                                editReminderTask = task
-                                            }
+            // 6. Active Tasks Section
+            item(key = "tasks_pending") {
+                val sectionTitle = when {
+                    state.selectedCategory != null -> state.selectedCategory!!
+                    state.selectedTab == TaskTab.TODAY -> "Today's Tasks"
+                    state.selectedTab == TaskTab.UPCOMING -> "Scheduled Ahead"
+                    else -> "Active Tasks"
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GroupedSectionHeader(
+                        title = sectionTitle,
+                        count = if (state.pendingTasks.isNotEmpty()) "${state.pendingTasks.size}" else null
+                    )
+                    if (state.pendingTasks.isEmpty()) {
+                        TasksEmptyCard(
+                            tab = state.selectedTab,
+                            hasActiveFilter = state.selectedCategory != null || state.highPriorityOnly,
+                            onClearFilters = {
+                                viewModel.selectCategory(null)
+                                if (state.highPriorityOnly) viewModel.toggleHighPriorityFilter()
+                            },
+                            onCreateTask = { showCreateSheet = true }
+                        )
+                    } else {
+                        GroupedCard {
+                            state.pendingTasks.forEachIndexed { idx, task ->
+                                if (idx > 0) GroupedInsetDivider(startIndent = 56.dp)
+                                ModernTaskRow(
+                                    task = task,
+                                    todayEpochDay = state.todayEpochDay,
+                                    isOverdue = false,
+                                    onToggle = { viewModel.toggleCompleted(task.id, it) },
+                                    onMoveToToday = { viewModel.moveToToday(task.id) },
+                                    onMoveToTomorrow = { viewModel.moveToTomorrow(task.id) },
+                                    onEditReminder = {
+                                        viewModel.reminderRepeatFor(task.id) { repeat ->
+                                            editingRepeatType = repeat
+                                            editingReminderTask = task
                                         }
+                                    },
+                                    onDelete = { viewModel.deleteTask(task.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 7. Collapsible Completed Section
+            if (state.completedTasks.isNotEmpty()) {
+                item(key = "tasks_completed") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { completedExpanded = !completedExpanded }
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .testTag("tasks_completed_toggle"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Completed",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${state.completedTasks.size}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = LifeOSMonoFamily),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = if (completedExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = if (completedExpanded) "Collapse completed tasks" else "Expand completed tasks",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = completedExpanded,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically()
+                        ) {
+                            GroupedCard {
+                                state.completedTasks.forEachIndexed { idx, task ->
+                                    if (idx > 0) GroupedInsetDivider(startIndent = 56.dp)
+                                    ModernTaskRow(
+                                        task = task,
+                                        todayEpochDay = state.todayEpochDay,
+                                        isOverdue = false,
+                                        onToggle = { viewModel.toggleCompleted(task.id, it) },
+                                        onMoveToToday = { viewModel.moveToToday(task.id) },
+                                        onMoveToTomorrow = { viewModel.moveToTomorrow(task.id) },
+                                        onEditReminder = {},
+                                        onDelete = { viewModel.deleteTask(task.id) }
                                     )
-                                    if (idx < completedTasks.lastIndex) GroupedInsetDivider(startIndent = 52.dp)
                                 }
                             }
                         }
@@ -419,880 +352,683 @@ fun TasksScreen(onBack: (() -> Unit)? = null) {
         }
     }
 
-    if (showAddDialog) {
-        NewTaskDialog(
-            onDismiss = { showAddDialog = false },
-            onAdd = { title, description, category, priority, repeatRule, reminderTime, reminderRepeatType ->
-                viewModel.addTask(
+    if (showCreateSheet) {
+        CreateTaskBottomSheet(
+            todayEpochDay = state.todayEpochDay,
+            defaultDueEpochDay = if (state.selectedTab == TaskTab.UPCOMING) state.todayEpochDay + 1 else state.todayEpochDay,
+            onDismiss = { showCreateSheet = false },
+            onCreate = { title, notes, dueEpochDay, priority, category, repeatRule, reminderTime, reminderRepeat ->
+                viewModel.createTask(
                     title = title,
-                    description = description,
-                    category = category,
+                    notes = notes,
+                    dueDateEpochDay = dueEpochDay,
                     priority = priority,
+                    category = category,
                     repeatRule = repeatRule,
                     reminderTime = reminderTime,
-                    reminderRepeatType = reminderRepeatType
+                    reminderRepeatType = reminderRepeat
                 )
-                showAddDialog = false
+                showCreateSheet = false
             }
         )
     }
 
-    editReminderTask?.let { task ->
-        TaskReminderEditorDialog(
+    editingReminderTask?.let { task ->
+        TaskReminderBottomSheet(
             task = task,
-            initialRepeatType = editRepeatType,
-            onDismiss = { editReminderTask = null },
+            initialRepeatType = editingRepeatType,
+            onDismiss = { editingReminderTask = null },
             onSave = { millis, repeatType ->
                 viewModel.updateReminder(task.id, millis, repeatType)
-                editReminderTask = null
+                editingReminderTask = null
             }
         )
     }
 }
 
 @Composable
-private fun TasksQuickNaturalBar(
-    value: String,
-    onValueChange: (String) -> Unit,
-    preview: SmartCommand.CreateTask?,
-    onSubmit: () -> Unit
+private fun TasksTopHeader(
+    todayDone: Int,
+    todayTotal: Int,
+    onBack: (() -> Unit)?
 ) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (onBack != null) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .testTag("tasks_back_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "Tasks",
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1
+            )
+            Text(
+                text = DateTimeUtils.formatFullDate(DateTimeUtils.today()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (todayTotal > 0) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+            ) {
+                Text(
+                    text = "$todayDone/$todayTotal done",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = LifeOSMonoFamily
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TasksProgressOverviewCard(
+    todayDone: Int,
+    todayTotal: Int,
+    overdueCount: Int,
+    upcomingCount: Int,
+    fraction: Float
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "tasksProgressBar"
+    )
+    val semantic = LocalLifeOSSemanticColors.current
+    val remaining = (todayTotal - todayDone).coerceAtLeast(0)
+
     GroupedCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Filled.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                Text(
+                    text = when {
+                        todayTotal == 0 -> "No tasks planned for today"
+                        remaining == 0 -> "All today's tasks complete"
+                        remaining == 1 -> "1 task remaining today"
+                        else -> "$remaining tasks remaining today"
+                    },
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(
-                            "Quick add: “Call Alex tomorrow 6pm”",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("tasks_smart_input")
-                    )
-                }
-                if (value.isNotBlank()) {
-                    Surface(
-                        onClick = onSubmit,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .testTag("tasks_smart_submit")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Send,
-                                contentDescription = "Add smart task",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = "${(fraction * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = LifeOSMonoFamily
+                    ),
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
-            if (preview != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+
+            // Crisp progress bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
+                        .height(7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (todayTotal > 0 && remaining == 0) semantic.success
+                            else MaterialTheme.colorScheme.primary
+                        )
+                )
+            }
+
+            // 3 compact metric pills
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatChip(
+                    label = "Open",
+                    value = "$remaining",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                StatChip(
+                    label = "Overdue",
+                    value = "$overdueCount",
+                    tint = if (overdueCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                StatChip(
+                    label = "Upcoming",
+                    value = "$upcomingCount",
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatChip(
+    label: String,
+    value: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontFamily = LifeOSMonoFamily
+            ),
+            color = tint
+        )
+    }
+}
+
+@Composable
+private fun TasksFilterStrip(
+    highPriorityOnly: Boolean,
+    onToggleHighPriority: () -> Unit,
+    categories: List<String>,
+    selectedCategory: String?,
+    onSelectCategory: (String?) -> Unit
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        item(key = "filter_priority_high") {
+            TaskFilterPill(
+                label = "High priority",
+                selected = highPriorityOnly,
+                accentColor = MaterialTheme.colorScheme.error,
+                leadingIcon = {
                     Icon(
-                        Icons.Filled.Alarm,
+                        imageVector = Icons.Filled.Flag,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (highPriorityOnly) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(14.dp)
                     )
-                    Text(
-                        text = preview.summaryLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                },
+                onClick = onToggleHighPriority
+            )
+        }
+
+        if (categories.isNotEmpty()) {
+            item(key = "filter_all_categories") {
+                TaskFilterPill(
+                    label = "All",
+                    selected = selectedCategory == null,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    onClick = { onSelectCategory(null) }
+                )
+            }
+            items(categories, key = { "cat_$it" }) { cat ->
+                TaskFilterPill(
+                    label = cat,
+                    selected = selectedCategory == cat,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    onClick = { onSelectCategory(if (selectedCategory == cat) null else cat) }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CategoryFilterRow(categories: List<String>, selected: String?, onSelect: (String?) -> Unit) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        item {
-            FilterChip(
-                selected = selected == null,
-                onClick = { onSelect(null) },
-                label = { Text("All categories") },
-                shape = RoundedCornerShape(11.dp)
-            )
-        }
-        items(categories, key = { it }) { category ->
-            val isSelected = category == selected
-            FilterChip(
-                selected = isSelected,
-                onClick = { onSelect(category) },
-                label = {
-                    Text(category, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
-                shape = RoundedCornerShape(50),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    iconColor = MaterialTheme.colorScheme.primary,
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTrailingIconColor = MaterialTheme.colorScheme.primary
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
-                    selectedBorderColor = Color.Transparent,
-                    borderWidth = 1.dp,
-                    selectedBorderWidth = 0.dp
-                )
-            )
-        }
-    }
-}
-
-@Composable
-/** The heading for whichever scope is on screen, or for a single category within it. */
-/** Reads naturally after "today"/"tomorrow"-style wording, e.g. "No work tasks today". */
-private fun TaskScope.adverb(): String = when (this) {
-    TaskScope.ALL -> "yet"
-    TaskScope.TODAY -> "today"
-    TaskScope.UPCOMING -> "coming up"
-}
-
-private fun TaskScope.focusTitle(): String = when (this) {
-    TaskScope.ALL -> "All Tasks"
-    TaskScope.TODAY -> "Today's Focus"
-    TaskScope.UPCOMING -> "Upcoming"
-}
-
-@Composable
-private fun EmptyFocusCard(scope: TaskScope, currentFilter: String?, onAddTask: () -> Unit) {
-    GroupedCard {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                when {
-                    currentFilter != null -> "No $currentFilter tasks ${scope.adverb()}"
-                    scope == TaskScope.UPCOMING -> "Nothing coming up"
-                    scope == TaskScope.TODAY -> "Nothing scheduled today"
-                    else -> "No tasks yet"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                when {
-                    currentFilter != null -> "Try another category or add one below."
-                    scope == TaskScope.UPCOMING -> "Add a task with a future date using the smart bar above."
-                    else -> "Type a reminder above or tap New to add a detailed task."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            com.lifeos.app.ui.components.LifeOSPrimaryButton(
-                text = "Add a task",
-                icon = Icons.Filled.Add,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onAddTask
-            )
-        }
-    }
-}
-
-@Composable
-private fun TaskGroupedRow(
-    task: TaskEntity,
-    onToggle: (Boolean) -> Unit,
-    onKeepForTomorrow: () -> Unit,
-    onEditReminder: () -> Unit
+private fun TaskFilterPill(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    leadingIcon: (@Composable () -> Unit)? = null
 ) {
-    val semantic = LocalLifeOSSemanticColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) accentColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (selected) 1.dp else 0.75.dp,
+            color = if (selected) accentColor.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+        )
     ) {
-        Box(
-            Modifier
-                .padding(top = 2.dp)
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(if (task.isCompleted) semantic.success else Color.Transparent)
-                .then(
-                    if (!task.isCompleted) {
-                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                    } else Modifier
-                )
-                .clickable { onToggle(!task.isCompleted) },
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 36.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            if (task.isCompleted) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = "Mark incomplete",
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp)
-                )
-            } else {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.outline)
-                )
-            }
-        }
-        Column(Modifier.weight(1f)) {
+            leadingIcon?.invoke()
             Text(
-                task.title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = if (task.isCompleted) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
-            if (!task.description.isNullOrBlank()) {
-                Text(
-                    task.description!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            TaskMetaRow(task, onEditReminder)
-        }
-        if (!task.isCompleted) {
-            IconButton(
-                onClick = onKeepForTomorrow,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Move to tomorrow",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskMetaRow(task: TaskEntity, onEditReminder: () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        task.category?.let { category ->
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(50)
-            ) {
-                Text(
-                    "#$category",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
-            }
-        }
-        task.repeatRule?.takeIf { it != RepeatRule.NONE }?.let { rule ->
-            MetaItem(icon = Icons.Filled.Repeat, text = repeatLabel(rule))
-        }
-        task.reminderEpochMillis?.let { millis ->
-            // Tappable reminder chip — opens the same full-screen aware
-            // reminder editor used by habits (parity requirement).
-            Surface(
-                onClick = onEditReminder,
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(50)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Notifications,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        reminderTimeLabel(millis),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-        dueDateLabel(task)?.let { time ->
-            MetaItem(icon = Icons.Filled.Schedule, text = time)
-        }
-    }
-}
-
-@Composable
-private fun reminderTimeLabel(epochMillis: Long): String {
-    val time = LocalTime.from(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
-    return "Remind at ${DateTimeUtils.formatMinutes(time.hour * 60 + time.minute)}"
-}
-
-@Composable
-private fun MetaItem(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun TaskReminderEditorDialog(
+private fun ModernTaskRow(
     task: TaskEntity,
-    initialRepeatType: ReminderRepeatType,
-    onDismiss: () -> Unit,
-    onSave: (Long?, ReminderRepeatType) -> Unit
+    todayEpochDay: Long,
+    isOverdue: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onMoveToToday: () -> Unit,
+    onMoveToTomorrow: () -> Unit,
+    onEditReminder: () -> Unit,
+    onDelete: () -> Unit
 ) {
-    var time by remember(task.id) {
-        mutableStateOf(task.reminderEpochMillis?.let { LocalTime.from(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) })
+    val haptic = LocalHapticFeedback.current
+    val semantic = LocalLifeOSSemanticColors.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    val priorityRingColor = when (task.priority) {
+        TaskPriority.HIGH -> MaterialTheme.colorScheme.error
+        TaskPriority.MEDIUM -> MaterialTheme.colorScheme.primary
+        TaskPriority.LOW -> MaterialTheme.colorScheme.outline
     }
-    var repeatType by remember(task.id) { mutableStateOf(initialRepeatType) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    // Only reached when the user actually arms a timed reminder — never at startup.
-    val permissionHost: ReminderPermissionHost = rememberReminderPermissionHost()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding(),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 460.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 12.dp,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text("Task reminder", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-                    Text(
-                        task.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Surface(
-                        onClick = { showTimePicker = true },
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                Icons.Filled.Notifications,
-                                contentDescription = null,
-                                tint = if (time != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text("Reminder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    time?.let { "Remind at ${DateTimeUtils.formatMinutes(it.hour * 60 + it.minute)}" } ?: "Set a reminder",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (time != null) {
-                                Surface(
-                                    onClick = { time = null },
-                                    shape = CircleShape,
-                                    color = Color.Transparent
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = "Clear reminder",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(8.dp).size(16.dp)
-                                    )
-                                }
-                            } else {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-
-                    if (time != null) {
-                        Text("Repeat reminder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ReminderRepeatSelector(selected = repeatType, onSelect = { repeatType = it })
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = onDismiss, shape = RoundedCornerShape(16.dp)) {
-                            Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Button(
-                            onClick = {
-                                val millis = time?.let {
-                                    DateTimeUtils.today().atTime(it).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                                }
-                                val submit = { onSave(millis, repeatType); onDismiss() }
-                                // Ask for notification permission when arming, but never
-                                // drop the user's choice if it is declined: the reminder
-                                // is stored and degrades to the silent scheduler path.
-                                if (millis != null) permissionHost.runProtectedOrContinue(submit) else submit()
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        ) { Text("Save", modifier = Modifier.padding(horizontal = 6.dp)) }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showTimePicker) {
-        ReminderTimePickerDialog(
-            initial = time ?: LocalTime.now(),
-            onDismiss = { showTimePicker = false },
-            onConfirm = {
-                time = it
-                showTimePicker = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun NewTaskDialog(
-    onDismiss: () -> Unit,
-    onAdd: (String, String?, String?, TaskPriority, RepeatRule, LocalTime?, ReminderRepeatType) -> Unit
-) {
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("") }
-    var priority by remember { mutableStateOf(TaskPriority.MEDIUM) }
-    var repeatRule by remember { mutableStateOf(RepeatRule.NONE) }
-    var reminderTime by remember { mutableStateOf<LocalTime?>(null) }
-    var reminderRepeatType by remember { mutableStateOf(ReminderRepeatType.ONCE) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var priorityMenuOpen by remember { mutableStateOf(false) }
-    var repeatMenuOpen by remember { mutableStateOf(false) }
-    // Only reached when the user actually sets a timed reminder — never at startup.
-    val permissionHost: ReminderPermissionHost = rememberReminderPermissionHost()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding(),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(0.92f)
-                    .widthIn(max = 560.dp)
-                    .heightIn(max = 640.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 12.dp,
-                tonalElevation = 1.dp
-            ) {
-                Column(Modifier.padding(top = 18.dp, bottom = 12.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("New task", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Add to today's plan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Column(
-                        Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(start = 24.dp, end = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        LavenderTextField(value = title, onValueChange = { title = it }, placeholder = "What do you need to do?")
-                        LavenderTextField(value = description, onValueChange = { description = it }, placeholder = "Description (optional)", maxLines = 3)
-                        LavenderTextField(value = category, onValueChange = { category = it }, placeholder = "Category (optional)")
-
-                        SelectField(
-                            label = "Priority",
-                            value = priorityLabel(priority),
-                            expanded = priorityMenuOpen,
-                            onToggle = { priorityMenuOpen = !priorityMenuOpen; repeatMenuOpen = false },
-                            leadingContent = { PriorityDot(priority) }
-                        ) {
-                            TaskPriority.entries.forEach { option ->
-                                MenuOption(
-                                    text = priorityLabel(option),
-                                    selected = option == priority,
-                                    leading = { PriorityDot(option) },
-                                    onClick = { priority = option; priorityMenuOpen = false }
-                                )
-                            }
-                        }
-
-                        SelectField(
-                            label = "Repeat",
-                            value = repeatLabel(repeatRule),
-                            expanded = repeatMenuOpen,
-                            onToggle = { repeatMenuOpen = !repeatMenuOpen; priorityMenuOpen = false }
-                        ) {
-                            RepeatRule.entries.forEach { rule ->
-                                MenuOption(
-                                    text = repeatLabel(rule),
-                                    selected = rule == repeatRule,
-                                    onClick = { repeatRule = rule; repeatMenuOpen = false }
-                                )
-                            }
-                        }
-
-                        Surface(
-                            onClick = { showTimePicker = true },
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    Icons.Filled.Notifications,
-                                    contentDescription = null,
-                                    tint = if (reminderTime != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text("Reminder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(
-                                        reminderTime?.let { "Remind at ${DateTimeUtils.formatMinutes(it.hour * 60 + it.minute)}" } ?: "Set a reminder",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                if (reminderTime != null) {
-                                    Surface(
-                                        onClick = { reminderTime = null },
-                                        shape = CircleShape,
-                                        color = Color.Transparent
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Close,
-                                            contentDescription = "Clear reminder",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(8.dp).size(16.dp)
-                                        )
-                                    }
-                                } else {
-                                    Icon(
-                                        Icons.Filled.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        if (reminderTime != null) {
-                            Text("Repeat reminder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            ReminderRepeatSelector(selected = reminderRepeatType, onSelect = { reminderRepeatType = it })
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = onDismiss, shape = RoundedCornerShape(16.dp)) {
-                            Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Button(
-                            onClick = {
-                                val submit = {
-                                    onAdd(title, description, category, priority, repeatRule, reminderTime, reminderRepeatType)
-                                }
-                                // The task is created either way; a declined
-                                // notification permission must not discard it.
-                                if (reminderTime != null) permissionHost.runProtectedOrContinue(submit) else submit()
-                            },
-                            enabled = title.isNotBlank(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        ) {
-                            Text("Add", modifier = Modifier.padding(horizontal = 6.dp))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showTimePicker) {
-        ReminderTimePickerDialog(
-            initial = reminderTime ?: LocalTime.now(),
-            onDismiss = { showTimePicker = false },
-            onConfirm = {
-                reminderTime = it
-                showTimePicker = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun LavenderTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    maxLines: Int = 1,
-    modifier: Modifier = Modifier
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyLarge) },
-        singleLine = maxLines == 1,
-        maxLines = maxLines,
-        shape = RoundedCornerShape(18.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            cursorColor = MaterialTheme.colorScheme.primary,
-            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        modifier = modifier.fillMaxWidth()
+    val checkFill by animateColorAsState(
+        targetValue = if (task.isCompleted) semantic.success else Color.Transparent,
+        animationSpec = tween(160),
+        label = "taskCheckFill"
     )
-}
+    val checkScale by animateFloatAsState(
+        targetValue = if (task.isCompleted) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "taskCheckScale"
+    )
 
-/** A tappable dropdown-style field with an anchored [DropdownMenu] rendered by [menu]. */
-@Composable
-private fun SelectField(
-    label: String,
-    value: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    leadingContent: @Composable () -> Unit = {},
-    menu: @Composable () -> Unit
-) {
-    Box(Modifier.fillMaxWidth()) {
-        Surface(
-            onClick = onToggle,
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                leadingContent()
-                Column(Modifier.weight(1f)) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        value,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    Icons.Filled.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onToggle,
-            shape = RoundedCornerShape(18.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            modifier = Modifier.widthIn(min = 220.dp)
-        ) {
-            menu()
-        }
-    }
-}
-
-@Composable
-private fun MenuOption(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    leading: @Composable () -> Unit = {}
-) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .defaultMinSize(minHeight = 52.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            .defaultMinSize(minHeight = 60.dp)
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggle(!task.isCompleted)
+            }
+            .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+            .testTag("task_row_${task.id}"),
+        verticalAlignment = Alignment.Top
     ) {
-        leading()
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.weight(1f))
-        if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        // 48dp accessible checkbox target
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggle(!task.isCompleted)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(23.dp)
+                    .scale(checkScale)
+                    .clip(CircleShape)
+                    .background(checkFill)
+                    .then(
+                        if (!task.isCompleted) Modifier.border(2.dp, priorityRingColor, CircleShape)
+                        else Modifier
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (task.isCompleted) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = "Mark incomplete",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 10.dp, end = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = task.title,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                ),
+                color = if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            task.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Metadata chips
+            val dueText = formatTaskDueDate(task.dueDateEpochDay, todayEpochDay)
+            val hasMeta = dueText != null ||
+                task.reminderEpochMillis != null ||
+                (task.repeatRule != null && task.repeatRule != RepeatRule.NONE) ||
+                !task.category.isNullOrBlank() ||
+                (task.priority == TaskPriority.HIGH && !task.isCompleted)
+
+            if (hasMeta) {
+                FlowRow(
+                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (task.priority == TaskPriority.HIGH && !task.isCompleted) {
+                        MetaBadge(
+                            text = "High",
+                            tint = MaterialTheme.colorScheme.error,
+                            bg = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                        )
+                    }
+                    dueText?.let { label ->
+                        val tint = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        val bg = if (isOverdue) MaterialTheme.colorScheme.error.copy(alpha = 0.10f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                        MetaBadge(text = label, tint = tint, bg = bg)
+                    }
+                    task.reminderEpochMillis?.let { millis ->
+                        val time = LocalTime.from(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+                        val formatted = DateTimeUtils.formatMinutes(time.hour * 60 + time.minute)
+                        Surface(
+                            onClick = { if (!task.isCompleted) onEditReminder() },
+                            shape = RoundedCornerShape(7.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Notifications,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = formatted,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontFamily = LifeOSMonoFamily
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                    task.repeatRule?.takeIf { it != RepeatRule.NONE }?.let { rule ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Repeat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = repeatRuleLabel(rule),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    task.category?.takeIf { it.isNotBlank() }?.let { cat ->
+                        MetaBadge(
+                            text = "#$cat",
+                            tint = MaterialTheme.colorScheme.secondary,
+                            bg = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Clean Overflow Action Menu (48dp touch target)
+        Box {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier
+                    .size(44.dp)
+                    .testTag("task_menu_${task.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = "Task options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false }
+            ) {
+                if (!task.isCompleted) {
+                    DropdownMenuItem(
+                        text = { Text(if (task.reminderEpochMillis != null) "Edit reminder" else "Add reminder") },
+                        leadingIcon = { Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            menuExpanded = false
+                            onEditReminder()
+                        }
+                    )
+                    if (isOverdue || (task.dueDateEpochDay != null && task.dueDateEpochDay != todayEpochDay)) {
+                        DropdownMenuItem(
+                            text = { Text("Move to today") },
+                            leadingIcon = { Icon(Icons.Filled.Today, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                menuExpanded = false
+                                onMoveToToday()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Move to tomorrow") },
+                        leadingIcon = { Icon(Icons.Filled.Upcoming, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            menuExpanded = false
+                            onMoveToTomorrow()
+                        }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Delete task", color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onDelete()
+                    }
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun PriorityDot(priority: TaskPriority, size: Dp = 11.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(priorityColor(priority)))
+private fun MetaBadge(text: String, tint: Color, bg: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(bg)
+            .padding(horizontal = 7.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+            color = tint,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
-private fun priorityColor(priority: TaskPriority): Color = when (priority) {
-    TaskPriority.HIGH -> MaterialTheme.colorScheme.error
-    TaskPriority.MEDIUM -> LocalLifeOSSemanticColors.current.warning
-    TaskPriority.LOW -> LocalLifeOSSemanticColors.current.success
-}
-
-private fun priorityLabel(priority: TaskPriority): String = when (priority) {
-    TaskPriority.HIGH -> "High"
-    TaskPriority.MEDIUM -> "Medium"
-    TaskPriority.LOW -> "Low"
-}
-
-private fun repeatLabel(rule: RepeatRule): String = when (rule) {
-    RepeatRule.NONE -> "Doesn't repeat"
-    RepeatRule.DAILY -> "Repeat daily"
-    RepeatRule.WEEKLY -> "Repeat weekly"
-    RepeatRule.MONTHLY -> "Repeat monthly"
-    RepeatRule.CUSTOM_DAYS -> "Custom days"
-}
-
-private fun dueDateLabel(task: TaskEntity): String? {
-    val dueDay = task.dueDateEpochDay ?: return null
-    val today = DateTimeUtils.today().toEpochDay()
-    val day = when (dueDay) {
-        today -> "Today"
-        today + 1 -> "Tomorrow"
-        else -> DateTimeUtils.formatFullDate(DateTimeUtils.epochDayToLocalDate(dueDay))
+private fun TasksEmptyCard(
+    tab: TaskTab,
+    hasActiveFilter: Boolean,
+    onClearFilters: () -> Unit,
+    onCreateTask: () -> Unit
+) {
+    GroupedCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (tab == TaskTab.UPCOMING) Icons.Filled.CalendarToday else Icons.Filled.CheckCircleOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Text(
+                text = when {
+                    hasActiveFilter -> "No tasks match your filter"
+                    tab == TaskTab.TODAY -> "Clear schedule today"
+                    tab == TaskTab.UPCOMING -> "Nothing scheduled ahead"
+                    else -> "No tasks yet"
+                },
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = when {
+                    hasActiveFilter -> "Try clearing your active filter to see other tasks."
+                    tab == TaskTab.UPCOMING -> "Schedule tasks for tomorrow or later to plan your week."
+                    else -> "Add a task with an optional reminder to stay effortlessly on track."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(2.dp))
+            Surface(
+                onClick = if (hasActiveFilter) onClearFilters else onCreateTask,
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary
+            ) {
+                Text(
+                    text = if (hasActiveFilter) "Clear filters" else "Add a task",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                )
+            }
+        }
     }
-    return task.dueTimeMinutes?.let { "$day · ${DateTimeUtils.formatMinutes(it)}" } ?: day
+}
+
+private fun formatTaskDueDate(dueEpochDay: Long?, todayEpochDay: Long): String? {
+    val epoch = dueEpochDay ?: return null
+    return when (epoch) {
+        todayEpochDay -> null
+        todayEpochDay + 1 -> "Tomorrow"
+        todayEpochDay - 1 -> "Yesterday"
+        else -> LocalDate.ofEpochDay(epoch)
+            .format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+    }
+}
+
+internal fun repeatRuleLabel(rule: RepeatRule): String = when (rule) {
+    RepeatRule.NONE -> "No repeat"
+    RepeatRule.DAILY -> "Daily"
+    RepeatRule.WEEKLY -> "Weekly"
+    RepeatRule.MONTHLY -> "Monthly"
+    RepeatRule.CUSTOM_DAYS -> "Custom"
 }

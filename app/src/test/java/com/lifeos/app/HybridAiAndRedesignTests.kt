@@ -6,6 +6,9 @@ import com.lifeos.app.data.db.entities.DiaryEntity
 import com.lifeos.app.data.db.entities.ReminderRepeatType
 import com.lifeos.app.data.db.entities.RepeatRule
 import com.lifeos.app.data.db.entities.TaskPriority
+import com.lifeos.app.data.repository.DiaryRepository
+import com.lifeos.app.domain.model.DiaryAttachment
+import com.lifeos.app.domain.model.DiaryAttachments
 import com.lifeos.app.domain.usecase.GetOnThisDayMemoryUseCase
 import com.lifeos.app.ui.theme.AppThemePalette
 import org.junit.Assert.assertEquals
@@ -164,6 +167,60 @@ class HybridAiAndRedesignTests {
         assertEquals("d10", memory!!.entryId)
     }
 
+    @Test
+    fun previousYearsEpochDaysComputesRegularAndLeapDayCorrectly() {
+        val regular = LocalDate.of(2026, 11, 30)
+        val regularDays = DiaryRepository.previousYearsEpochDays(regular, yearsBack = 3)
+        assertEquals(
+            listOf(
+                LocalDate.of(2025, 11, 30).toEpochDay(),
+                LocalDate.of(2024, 11, 30).toEpochDay(),
+                LocalDate.of(2023, 11, 30).toEpochDay()
+            ),
+            regularDays
+        )
+
+        val leapDay = LocalDate.of(2024, 2, 29)
+        val leapDays = DiaryRepository.previousYearsEpochDays(leapDay, yearsBack = 8)
+        assertEquals(
+            listOf(
+                LocalDate.of(2020, 2, 29).toEpochDay(),
+                LocalDate.of(2016, 2, 29).toEpochDay()
+            ),
+            leapDays
+        )
+    }
+
+    @Test
+    fun mapPreviousYearEntriesOrdersNewestYearFirstExcludesCurrentYearAndDecodesMetadata() {
+        val today = LocalDate.of(2026, 11, 30)
+        val photoJson = DiaryAttachments.encode(
+            listOf(DiaryAttachment.Photo(filePath = "/tmp/memory.jpg"))
+        )
+        val entries = listOf(
+            sampleDiary("today", today.toEpochDay(), "Today should be excluded"),
+            sampleDiary("otherDay", LocalDate.of(2025, 11, 29).toEpochDay(), "Wrong day excluded"),
+            sampleDiary("y4", LocalDate.of(2022, 11, 30).toEpochDay(), "Four years back", title = "Winter hike"),
+            sampleDiary(
+                id = "y1",
+                epochDay = LocalDate.of(2025, 11, 30).toEpochDay(),
+                content = "Last year evening coffee with friends",
+                title = "Coffee catchup",
+                tagsCsv = "friends, #coffee, gratitude, extra",
+                attachmentsJson = photoJson
+            ),
+            sampleDiary("y2", LocalDate.of(2024, 11, 30).toEpochDay(), "Two years back", title = "Road trip")
+        )
+
+        val memories = GetOnThisDayMemoryUseCase.mapPreviousYearEntries(entries, today)
+        assertEquals(3, memories.size)
+        assertEquals(listOf("y1", "y2", "y4"), memories.map { it.entryId })
+        assertEquals(listOf("1 year ago", "2 years ago", "4 years ago"), memories.map { it.badgeLabel })
+        assertEquals(listOf(2025, 2024, 2022), memories.map { it.year })
+        assertEquals("/tmp/memory.jpg", memories[0].photoPath)
+        assertEquals(listOf("friends", "coffee", "gratitude"), memories[0].tags)
+    }
+
     // ── AppThemePalette ──────────────────────────────────────────────────────
 
     @Test
@@ -180,7 +237,9 @@ class HybridAiAndRedesignTests {
         id: String,
         epochDay: Long,
         content: String,
-        title: String? = null
+        title: String? = null,
+        tagsCsv: String = "reflection",
+        attachmentsJson: String = "[]"
     ) = DiaryEntity(
         id = id,
         dateEpochDay = epochDay,
@@ -188,9 +247,9 @@ class HybridAiAndRedesignTests {
         title = title,
         content = content,
         mood = "calm",
-        tagsCsv = "reflection",
+        tagsCsv = tagsCsv,
         isFavorite = false,
-        attachmentsJson = "[]",
+        attachmentsJson = attachmentsJson,
         createdAt = 1_000L,
         updatedAt = 1_000L
     )

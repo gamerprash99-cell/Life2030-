@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lifeos.app.core.util.DateTimeUtils
 import com.lifeos.app.domain.model.TimelineItem
+import com.lifeos.app.domain.model.TimelineItemType
 import com.lifeos.app.domain.usecase.BuildHabitTrend30DaysUseCase
 import com.lifeos.app.domain.usecase.BuildLifeTimelineUseCase
 import com.lifeos.app.domain.usecase.HabitTrendSummary
@@ -17,31 +18,52 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+enum class TimelineFilter(val label: String) {
+    ALL("All"),
+    DIARY("Diary"),
+    TASKS("Tasks"),
+    HABITS("Habits"),
+    EXPENSES("Expenses"),
+    MEDIA("Media");
+
+    fun matches(type: TimelineItemType): Boolean = when (this) {
+        ALL -> true
+        DIARY -> type == TimelineItemType.DIARY
+        TASKS -> type == TimelineItemType.TASK_COMPLETED
+        HABITS -> type == TimelineItemType.HABIT_COMPLETED
+        EXPENSES -> type == TimelineItemType.EXPENSE
+        MEDIA -> type in setOf(
+            TimelineItemType.PHOTO,
+            TimelineItemType.VIDEO,
+            TimelineItemType.AUDIO,
+            TimelineItemType.SNAP
+        )
+    }
+}
+
 /**
  * State of the Life timeline for one frame.
- *
- * [sections] is already grouped and ordered (newest day first, newest entry
- * first inside a day) so the list can render straight from it and a
- * recomposition never re-sorts anything.
  */
 data class LifeTimelineUiState(
     val loading: Boolean = true,
     val loadingOlder: Boolean = false,
     val sections: List<TimelineDaySection> = emptyList(),
     val query: String = "",
+    val selectedFilter: TimelineFilter = TimelineFilter.ALL,
     val hasMoreHistory: Boolean = true,
     val windowDays: Long = BuildLifeTimelineUseCase.DEFAULT_WINDOW_DAYS,
     val todayEpochDay: Long = 0L,
     val habitTrend: HabitTrendSummary? = null
 ) {
-    /** Total rows currently loaded, before any search filter. */
+    /** Total rows currently visible after filters. */
     val totalEntries: Int get() = sections.sumOf { it.items.size }
 
     /** True when the window holds nothing at all — a brand-new LifeOS. */
     val isEmpty: Boolean get() = !loading && sections.isEmpty()
 
-    /** True when a search is filtering everything out. */
-    val isFilteredEmpty: Boolean get() = !loading && sections.isEmpty() && query.isNotBlank()
+    /** True when a search or module filter is filtering everything out. */
+    val isFilteredEmpty: Boolean
+        get() = !loading && sections.isEmpty() && (query.isNotBlank() || selectedFilter != TimelineFilter.ALL)
 }
 
 /** One dated section of the timeline, labelled for display. */
@@ -53,14 +75,6 @@ data class TimelineDaySection(
 
 /**
  * Owns the Life tab's memory timeline.
- *
- * The timeline is a read-only aggregation of records that already exist (see
- * [BuildLifeTimelineUseCase]) — nothing is stored twice and the ViewModel never
- * mutates user data. It only decides how far back to read: the first page is a
- * 90-day window, and [loadOlder] widens it by the same span, one page at a time.
- *
- * Every load assigns a new [Job]; a newer load cancels the older one so a fast
- * "load older / jump to date" pair can never race two results into the state.
  */
 class LifeTimelineViewModel(
     private val buildTimeline: BuildLifeTimelineUseCase,
@@ -83,10 +97,7 @@ class LifeTimelineViewModel(
     /** Re-reads the whole loaded window. Called on first show and on resume. */
     fun refresh() = load()
 
-    /**
-     * Widens the window by another page of history. No-op while a load is in
-     * flight so double taps cannot stack pages.
-     */
+    /** Widens the window by another page of history. */
     fun loadOlder() {
         val current = _state.value
         if (current.loadingOlder || current.loading || !current.hasMoreHistory) return
@@ -94,11 +105,7 @@ class LifeTimelineViewModel(
         load(windowDays = nextWindow, older = true)
     }
 
-    /**
-     * Guarantees [epochDay] is inside the loaded window, so "jump to date" can
-     * scroll to a day that is older than the current page without a second
-     * screen: the window grows until it covers the requested day.
-     */
+    /** Guarantees [epochDay] is inside the loaded window. */
     fun ensureDayLoaded(epochDay: Long) {
         val current = _state.value
         val oldestLoaded = current.todayEpochDay - current.windowDays
@@ -109,10 +116,32 @@ class LifeTimelineViewModel(
     }
 
     fun onQueryChange(query: String) {
-        _state.update { it.copy(query = query, sections = sectionsFor(loaded, query, it.todayEpochDay)) }
+        _state.update {
+            it.copy(
+                query = query,
+                sections = sectionsFor(loaded, query, it.selectedFilter, it.todayEpochDay)
+            )
+        }
     }
 
-    fun clearQuery() = onQueryChange("")
+    fun onFilterChange(filter: TimelineFilter) {
+        _state.update {
+            it.copy(
+                selectedFilter = filter,
+                sections = sectionsFor(loaded, it.query, filter, it.todayEpochDay)
+            )
+        }
+    }
+
+    fun clearQuery() {
+        _state.update {
+            it.copy(
+                query = "",
+                selectedFilter = TimelineFilter.ALL,
+                sections = sectionsFor(loaded, "", TimelineFilter.ALL, it.todayEpochDay)
+            )
+        }
+    }
 
     private fun load(
         windowDays: Long = _state.value.windowDays,
@@ -142,11 +171,8 @@ class LifeTimelineViewModel(
                 state.copy(
                     loading = false,
                     loadingOlder = false,
-                    sections = sectionsFor(items, state.query, state.todayEpochDay),
+                    sections = sectionsFor(items, state.query, state.selectedFilter, state.todayEpochDay),
                     habitTrend = trend ?: state.habitTrend,
-                    // Only offered while the window can still grow and there is
-                    // history to widen into. A brand-new LifeOS never shows a
-                    // "load older" affordance over an empty timeline.
                     hasMoreHistory = state.windowDays < MAX_WINDOW_DAYS && items.isNotEmpty()
                 )
             }
@@ -156,10 +182,13 @@ class LifeTimelineViewModel(
     private fun sectionsFor(
         items: List<TimelineItem>,
         query: String,
+        filter: TimelineFilter,
         todayEpochDay: Long
     ): List<TimelineDaySection> {
         val needle = query.trim()
-        val filtered = if (needle.isEmpty()) items else items.filter { it.matches(needle) }
+        val filtered = items.filter { item ->
+            filter.matches(item.type) && (needle.isEmpty() || item.matches(needle))
+        }
         return TimelineDayGrouping.group(filtered).map { section ->
             TimelineDaySection(
                 epochDay = section.epochDay,
@@ -170,17 +199,10 @@ class LifeTimelineViewModel(
     }
 
     private companion object {
-        /** Five years back is the practical floor; nobody journals past it. */
         const val MAX_WINDOW_DAYS = 365L * 5
     }
 }
 
-/**
- * Client-side match over the rows the window already holds. This is a filter
- * over real loaded records — deliberately not a second search index, and not a
- * claim to search everything ever written (the Global search screen does that
- * across every module).
- */
 private fun TimelineItem.matches(query: String): Boolean {
     val haystack = listOfNotNull(title, subtitle, moodOrCategory, statusLabel)
         .joinToString(" ")

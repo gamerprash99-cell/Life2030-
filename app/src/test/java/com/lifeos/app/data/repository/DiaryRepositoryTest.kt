@@ -255,6 +255,14 @@ class DiaryRepositoryTest {
         override fun observeForDay(epochDay: Long): Flow<List<DiaryEntity>> =
             state.map { all -> all.filter { it.dateEpochDay == epochDay } }
 
+        override fun observeForEpochDays(epochDays: List<Long>): Flow<List<DiaryEntity>> {
+            val daySet = epochDays.toSet()
+            return state.map { all ->
+                all.filter { it.dateEpochDay in daySet }
+                    .sortedWith(compareByDescending<DiaryEntity> { it.dateEpochDay }.thenByDescending { it.timeMinutes })
+            }
+        }
+
         override fun observeById(id: String): Flow<DiaryEntity?> =
             state.map { all -> all.firstOrNull { it.id == id } }
 
